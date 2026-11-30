@@ -1,10 +1,10 @@
 @tool
 extends RefCounted;
 
-const Assets = preload("SWFAssets.gd");
-const CompositeShader : Shader = preload("shaders/SWFComposite.gdshader");
-const BlendShader : Shader = preload("shaders/SWFBlend.gdshader");
-const FilterShader : Shader = preload("shaders/SWFFilter.gdshader");
+const Assets = preload("SwfAssets.gd");
+const CompositeShader : Shader = preload("shaders/SwfComposite.gdshader");
+const BlendShader : Shader = preload("shaders/SwfBlend.gdshader");
+const FilterShader : Shader = preload("shaders/SwfFilter.gdshader");
 const MAX_TEXTURE_SIDE : float = 4096.0;
 
 class DrawTarget :

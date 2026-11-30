@@ -1,4 +1,4 @@
-class_name SWFColorMatrix extends Resource;
+class_name SwfColorMatrix extends Resource;
 
 @export var has_alpha : bool = false;
 @export var add : Color = Color(0,0,0,0);

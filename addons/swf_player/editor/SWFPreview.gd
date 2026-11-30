@@ -1,13 +1,13 @@
 @tool
 extends VBoxContainer;
 
-var _sprite : SWFSprite2D;
+var _sprite : SwfSprite2D;
 var _viewport : SubViewport;
 var _slider : HSlider;
 var _counter : Label;
 var _play_button : Button;
 
-func _init(film : SWFFilm) -> void :
+func _init(film : SwfFilm) -> void :
 	var viewport_container : SubViewportContainer = SubViewportContainer.new();
 	viewport_container.custom_minimum_size.y = 160.0;
 	viewport_container.stretch = true;
@@ -23,7 +23,7 @@ func _init(film : SWFFilm) -> void :
 	viewport_container.add_child(_viewport);
 	_viewport.size_changed.connect(_fit_stage);
 
-	_sprite = SWFSprite2D.new();
+	_sprite = SwfSprite2D.new();
 	_sprite.centered = false;
 	_sprite.swf_film = film;
 	_sprite.clip_to_stage = true;

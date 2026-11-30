@@ -1,8 +1,8 @@
 @tool
 extends RefCounted;
 
-const Reader = preload("SWFReader.gd");
-const GIF = preload("SWFGIF.gd");
+const Reader = preload("SwfReader.gd");
+const GIF = preload("SwfGIF.gd");
 const MAX_PIXELS : int = 16777216;
 
 static func lossless(r : Reader, with_alpha : bool) -> Image :

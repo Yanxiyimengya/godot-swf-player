@@ -42,8 +42,8 @@ func _import(source_file : String, save_path : String, _options : Dictionary,
 	var file : FileAccess = FileAccess.open(source_file, FileAccess.READ);
 	if (file == null) :
 		return FileAccess.get_open_error();
-	var result : Variant = SWFParser.parse(file.get_buffer(file.get_length()));
-	if (result is not SWFFilm) :
+	var result : Variant = SwfParser.parse(file.get_buffer(file.get_length()));
+	if (result is not SwfFilm) :
 		return result;
 	if (! result.unsupported_tags.is_empty()) :
 		push_warning("%s: SWF tags without complete support %s" % [source_file, result.unsupported_tags]);

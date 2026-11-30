@@ -1,11 +1,11 @@
 @tool
 extends EditorInspectorPlugin;
 
-const SWFPreview = preload("SWFPreview.gd");
+const SwfPreview = preload("SwfPreview.gd");
 
 func _can_handle(object : Object) -> bool :
-	return object is SWFFilm;
+	return object is SwfFilm;
 
 func _parse_begin(object : Object) -> void :
-	if (object is SWFFilm) :
-		add_custom_control(SWFPreview.new(object));
+	if (object is SwfFilm) :
+		add_custom_control(SwfPreview.new(object));

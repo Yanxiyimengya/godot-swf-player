@@ -1,4 +1,4 @@
-class_name SWFAnimationFillStyle extends Resource;
+class_name SwfAnimationFillStyle extends Resource;
 ## SWF形状的填充样式
 
 enum FillType {
@@ -15,5 +15,5 @@ enum FillType {
 @export var type : FillType = FillType.SOLID_COLOR;
 @export var color : Color;
 @export var matrix : Transform2D; # 填充矩阵
-@export var gradient : SWFAnimationGradient; # 填充渐变
+@export var gradient : SwfAnimationGradient; # 填充渐变
 @export var bitmap_id : int = -1; # 表示SWF影片中引用填充的位图资源ID

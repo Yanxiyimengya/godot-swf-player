@@ -2,7 +2,7 @@
 extends EditorPlugin;
 
 const SWF_IMPORT_PLUGIN : GDScript = preload("swf_import_plugin.gd");
-const SWF_INSPECTOR_PLUGIN : GDScript = preload("editor/SWFInspectorPlugin.gd");
+const SWF_INSPECTOR_PLUGIN : GDScript = preload("editor/SwfInspectorPlugin.gd");
 
 var swf_import_plugin : EditorImportPlugin;
 var swf_inspector_plugin : EditorInspectorPlugin;
@@ -39,13 +39,13 @@ func _connect_scene_tree_drop() -> void :
 func _assign_dropped_swf(files : PackedStringArray, path : NodePath, section : int) -> void :
 	if (section != 0 || files.size() != 1 || files[0].get_extension().to_lower() != "swf") :
 		return;
-	var sprite : SWFSprite2D = _scene_tree_editor.get_node_or_null(path) as SWFSprite2D;
+	var sprite : SwfSprite2D = _scene_tree_editor.get_node_or_null(path) as SwfSprite2D;
 	var scene : Node = EditorInterface.get_edited_scene_root();
 	if (sprite == null || scene == null || (sprite != scene && !scene.is_ancestor_of(sprite))) :
 		return;
 	if (sprite != scene && sprite.owner != scene && (sprite.owner == null || !scene.is_editable_instance(sprite.owner))) :
 		return;
-	var film : SWFFilm = ResourceLoader.load(files[0]) as SWFFilm;
+	var film : SwfFilm = ResourceLoader.load(files[0]) as SwfFilm;
 	if (film == null || sprite.swf_film == film) :
 		return;
 	var undo : EditorUndoRedoManager = get_undo_redo();
@@ -55,18 +55,18 @@ func _assign_dropped_swf(files : PackedStringArray, path : NodePath, section : i
 	undo.commit_action();
 
 func _refresh_swf_previews(paths : PackedStringArray) -> void :
-	var films : Dictionary[String, SWFFilm] = {};
+	var films : Dictionary[String, SwfFilm] = {};
 	for node : Node in get_tree().get_nodes_in_group(&"swf_editor_preview") :
-		var sprite : SWFSprite2D = node as SWFSprite2D;
+		var sprite : SwfSprite2D = node as SwfSprite2D;
 		if (sprite == null || sprite.swf_film == null) :
 			continue;
 		var path : String = sprite.swf_film.resource_path;
 		if (!paths.has(path)) :
 			continue;
 		if (!films.has(path)) :
-			films[path] = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as SWFFilm;
+			films[path] = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as SwfFilm;
 			if (films[path] != null) :
 				films[path].emit_changed();
-		var film : SWFFilm = films[path];
+		var film : SwfFilm = films[path];
 		if (film != null && sprite.swf_film != film) :
 			sprite.swf_film = film;

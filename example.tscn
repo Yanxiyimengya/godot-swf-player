@@ -1,18 +1,90 @@
 [gd_scene format=3 uid="uid://8o6xrc2hoe4s"]
 
-[ext_resource type="Script" uid="uid://ccvsqybuhykli" path="res://addons/swf_player/swf_renderer/SWFSprite2D.gd" id="1_n51mc"]
-[ext_resource type="Resource" uid="uid://df25313b20do7" path="res://swf/rocket_landing.swf" id="2_8lvy3"]
+[ext_resource type="Script" uid="uid://cifnm7abl0uv4" path="res://example.gd" id="1_example"]
+[ext_resource type="Script" uid="uid://b85wny8711l5o" path="res://addons/swf_player/swf_renderer/SwfSprite2D.gd" id="2_sprite"]
 
-[node name="Example" type="Node2D" unique_id=915614222]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toolbar"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.082, 0.098, 0.125, 1)
+border_width_top = 1
+border_color = Color(0.18, 0.21, 0.26, 1)
 
-[node name="RocketLanding" type="Sprite2D" parent="." unique_id=975692229]
-scale = Vector2(0.599074, 0.599074)
-centered = false
-script = ExtResource("1_n51mc")
-swf_film = ExtResource("2_8lvy3")
-playing = true
+[node name="Example" type="Control" unique_id=915614222]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_example")
+
+[node name="Layout" type="VBoxContainer" parent="." unique_id=785602709]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="Preview" type="ColorRect" parent="Layout" unique_id=848432597]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.045, 0.055, 0.073, 1)
+
+[node name="Sprite" type="Sprite2D" parent="Layout/Preview" unique_id=975692229]
+unique_name_in_owner = true
+script = ExtResource("2_sprite")
 interpolate_frames = true
-current_frame = 621
 clip_to_stage = true
 draw_stage_background = true
-metadata/_custom_type_script = "uid://ccvsqybuhykli"
+
+[node name="Status" type="Label" parent="Layout/Preview" unique_id=395784932]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(30, 20)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_right = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Toolbar" type="PanelContainer" parent="Layout" unique_id=1004310416]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_toolbar")
+
+[node name="Controls" type="HBoxContainer" parent="Layout/Toolbar" unique_id=1209350422]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Assets" type="OptionButton" parent="Layout/Toolbar/Controls" unique_id=345130920]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "选择 SWF 素材"
+text_overrun_behavior = 3
+fit_to_longest_item = false
+
+[node name="Playback" type="Button" parent="Layout/Toolbar/Controls" unique_id=2122915703]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 36)
+layout_mode = 2
+text = "Play"
+
+[node name="Restart" type="Button" parent="Layout/Toolbar/Controls" unique_id=708332861]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 36)
+layout_mode = 2
+text = "Restart"

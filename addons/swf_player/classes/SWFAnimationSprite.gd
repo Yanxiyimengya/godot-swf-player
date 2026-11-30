@@ -1,6 +1,6 @@
-class_name SWFAnimationSprite extends Resource
+class_name SwfAnimationSprite extends Resource
 ## 表示一个SWF可复用精灵
 
 @export var name : String = "";
 @export var frame_count : int = -1;
-@export var timeline : Dictionary[int, SWFAnimationTimeline] = {}; ## 关键帧序列 Depth:Timeline
+@export var timeline : Dictionary[int, SwfAnimationTimeline] = {}; ## 关键帧序列 Depth:Timeline

@@ -1,4 +1,4 @@
-class_name SWFAnimationLineStyle extends Resource;
+class_name SwfAnimationLineStyle extends Resource;
 ## SWF形状的线条样式
 
 @export var width : float = 0;

@@ -1,4 +1,4 @@
-class_name SWFAnimationGradient extends Resource;
+class_name SwfAnimationGradient extends Resource;
 ## SWF渐变信息
 ## 渐变使用 Godot 资源表示
 

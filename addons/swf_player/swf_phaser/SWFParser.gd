@@ -1,25 +1,25 @@
 @tool
-class_name SWFParser extends RefCounted;
+class_name SwfParser extends RefCounted;
 
-const Reader = preload("SWFReader.gd");
-const Timeline = preload("SWFTimeline.gd");
-const Shapes = preload("SWFShapes.gd");
-const Bitmaps = preload("SWFBitmaps.gd");
-const LZMA = preload("SWFLZMA.gd");
-const Filters = preload("SWFFilters.gd");
-const StaticSymbols = preload("SWFStaticSymbols.gd");
-const Sound = preload("SWFSound.gd");
-const SoundStream = preload("SWFSoundStream.gd");
+const Reader = preload("SwfReader.gd");
+const Timeline = preload("SwfTimeline.gd");
+const Shapes = preload("SwfShapes.gd");
+const Bitmaps = preload("SwfBitmaps.gd");
+const LZMA = preload("SwfLZMA.gd");
+const Filters = preload("SwfFilters.gd");
+const StaticSymbols = preload("SwfStaticSymbols.gd");
+const Sound = preload("SwfSound.gd");
+const SoundStream = preload("SwfSoundStream.gd");
 const MAX_FILE_SIZE : int = 128 * 1024 * 1024;
 
-var film : SWFFilm;
+var film : SwfFilm;
 var jpeg_tables : PackedByteArray = PackedByteArray();
 var unhandled : Dictionary = {};
 var static_symbols : StaticSymbols = StaticSymbols.new();
 var next_stream_sound : int = -1;
 
 static func parse(data : PackedByteArray) -> Variant :
-	return SWFParser.new().decode(data);
+	return SwfParser.new().decode(data);
 
 func decode(data : PackedByteArray) -> Variant :
 	if (data.size() < 8) :
@@ -37,7 +37,7 @@ func decode(data : PackedByteArray) -> Variant :
 	if (body.size() != size - 8) :
 		return ERR_FILE_CORRUPT;
 	var r : Reader = Reader.new(body);
-	film = SWFFilm.new();
+	film = SwfFilm.new();
 	film.version = data[3];
 	film.is_compression = signature != "FWS";
 	film.stage_rect = r.rect();

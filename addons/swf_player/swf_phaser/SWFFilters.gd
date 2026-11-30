@@ -1,10 +1,10 @@
 @tool
 extends RefCounted;
 
-const Reader = preload("SWFReader.gd");
+const Reader = preload("SwfReader.gd");
 
-static func read(r : Reader) -> SWFFilterStack :
-	var result : SWFFilterStack = SWFFilterStack.new();
+static func read(r : Reader) -> SwfFilterStack :
+	var result : SwfFilterStack = SwfFilterStack.new();
 	for i in r.u8() :
 		var mode : int = r.u8();
 		var filter : Dictionary = {"type": mode};

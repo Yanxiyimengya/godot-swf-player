@@ -1,6 +1,6 @@
 @tool
 @icon("./icons/flash.svg")
-class_name SWFFilm extends Resource;
+class_name SwfFilm extends Resource;
 
 @export var version : int = 0;
 @export var is_compression : bool = false;

@@ -1,15 +1,15 @@
 @tool
 extends RefCounted;
 
-const Reader = preload("SWFReader.gd");
-const Shapes = preload("SWFShapes.gd");
-const Filters = preload("SWFFilters.gd");
-const Timeline = preload("SWFTimeline.gd");
+const Reader = preload("SwfReader.gd");
+const Shapes = preload("SwfShapes.gd");
+const Filters = preload("SwfFilters.gd");
+const Timeline = preload("SwfTimeline.gd");
 
 var fonts : Dictionary = {};
 var next_glyph_id : int = -1;
 
-func read_font(r : Reader, tag : int, film : SWFFilm) -> void :
+func read_font(r : Reader, tag : int, film : SwfFilm) -> void :
 	var id : int = r.u16();
 	var count : int;
 	var wide_offsets : bool = false;
@@ -89,7 +89,7 @@ func read_font_info(r : Reader, tag : int) -> void :
 			break;
 		font.cmap[code] = i;
 
-func read_text(r : Reader, tag : int, film : SWFFilm) -> void :
+func read_text(r : Reader, tag : int, film : SwfFilm) -> void :
 	var character : int = r.u16();
 	var bounds : Rect2 = r.rect();
 	if (tag == 37) :
@@ -128,7 +128,7 @@ func read_text(r : Reader, tag : int, film : SWFFilm) -> void :
 		r.align_byte();
 	film.static_symbols[character] = placements;
 
-func read_edit_text(r : Reader, film : SWFFilm, character : int, bounds : Rect2) -> void :
+func read_edit_text(r : Reader, film : SwfFilm, character : int, bounds : Rect2) -> void :
 	var flags : int = (r.u8() << 8) | r.u8();
 	var font : Dictionary = fonts.get(r.u16(), {}) if flags & 256 else {};
 	if (flags & 128) :
@@ -172,7 +172,7 @@ func push_glyph(placements : Array, font : Dictionary, glyph : int, transform : 
 	state.multiply = tint;
 	placements.append(state);
 
-func read_button(r : Reader, tag : int, film : SWFFilm) -> void :
+func read_button(r : Reader, tag : int, film : SwfFilm) -> void :
 	var id : int = r.u16();
 	if (tag == 34) :
 		r.u8();

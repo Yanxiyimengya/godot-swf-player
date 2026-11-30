@@ -1,4 +1,4 @@
-class_name SWFAnimationTag extends Resource;
+class_name SwfAnimationTag extends Resource;
 ## 表示一个SWF标签
 
 enum SWF_TAG {

@@ -6,19 +6,19 @@ const POSITION_STATES : int = 16;
 const TOP : int = 1 << 24;
 
 class LengthModel :
-	var choice : PackedInt32Array = SWFLZMAReader.probabilities(2);
-	var low : PackedInt32Array = SWFLZMAReader.probabilities(POSITION_STATES * 8);
-	var middle : PackedInt32Array = SWFLZMAReader.probabilities(POSITION_STATES * 8);
-	var high : PackedInt32Array = SWFLZMAReader.probabilities(256);
+	var choice : PackedInt32Array = SwfLZMAReader.probabilities(2);
+	var low : PackedInt32Array = SwfLZMAReader.probabilities(POSITION_STATES * 8);
+	var middle : PackedInt32Array = SwfLZMAReader.probabilities(POSITION_STATES * 8);
+	var high : PackedInt32Array = SwfLZMAReader.probabilities(256);
 
-	func read(decoder : SWFLZMAReader, position : int) -> int :
+	func read(decoder : SwfLZMAReader, position : int) -> int :
 		if (decoder.bit(choice, 0) == 0) :
 			return decoder.tree(low, position * 8, 3) + 2;
 		if (decoder.bit(choice, 1) == 0) :
 			return decoder.tree(middle, position * 8, 3) + 10;
 		return decoder.tree(high, 0, 8) + 18;
 
-class SWFLZMAReader :
+class SwfLZMAReader :
 	var input : PackedByteArray;
 	var cursor : int = 17;
 	var range_value : int = 0xffffffff;
@@ -97,22 +97,22 @@ static func decompress(input : PackedByteArray, expected : int) -> PackedByteArr
 	var dict_size : int = maxi(4096, input.decode_u32(13));
 	var pos_mask : int = (1 << pb) - 1;
 	var literal_mask : int = (1 << lp) - 1;
-	var decoder : SWFLZMAReader = SWFLZMAReader.new();
+	var decoder : SwfLZMAReader = SwfLZMAReader.new();
 	decoder.input = input;
 	if (decoder.byte() != 0) :
 		return PackedByteArray();
 	for i in 4 :
 		decoder.code = (decoder.code << 8) | decoder.byte();
-	var matches : PackedInt32Array = SWFLZMAReader.probabilities(STATE_COUNT * POSITION_STATES);
-	var repetitions : PackedInt32Array = SWFLZMAReader.probabilities(STATE_COUNT);
-	var rep0_matches : PackedInt32Array = SWFLZMAReader.probabilities(STATE_COUNT * POSITION_STATES);
-	var rep0_select : PackedInt32Array = SWFLZMAReader.probabilities(STATE_COUNT);
-	var rep1_select : PackedInt32Array = SWFLZMAReader.probabilities(STATE_COUNT);
-	var rep2_select : PackedInt32Array = SWFLZMAReader.probabilities(STATE_COUNT);
-	var slots : PackedInt32Array = SWFLZMAReader.probabilities(4 * 64);
-	var distances : PackedInt32Array = SWFLZMAReader.probabilities(114);
-	var alignment : PackedInt32Array = SWFLZMAReader.probabilities(16);
-	var literals : PackedInt32Array = SWFLZMAReader.probabilities(768 << (lc + lp));
+	var matches : PackedInt32Array = SwfLZMAReader.probabilities(STATE_COUNT * POSITION_STATES);
+	var repetitions : PackedInt32Array = SwfLZMAReader.probabilities(STATE_COUNT);
+	var rep0_matches : PackedInt32Array = SwfLZMAReader.probabilities(STATE_COUNT * POSITION_STATES);
+	var rep0_select : PackedInt32Array = SwfLZMAReader.probabilities(STATE_COUNT);
+	var rep1_select : PackedInt32Array = SwfLZMAReader.probabilities(STATE_COUNT);
+	var rep2_select : PackedInt32Array = SwfLZMAReader.probabilities(STATE_COUNT);
+	var slots : PackedInt32Array = SwfLZMAReader.probabilities(4 * 64);
+	var distances : PackedInt32Array = SwfLZMAReader.probabilities(114);
+	var alignment : PackedInt32Array = SwfLZMAReader.probabilities(16);
+	var literals : PackedInt32Array = SwfLZMAReader.probabilities(768 << (lc + lp));
 	var new_length : LengthModel = LengthModel.new();
 	var repeated_length : LengthModel = LengthModel.new();
 	var repeats : PackedInt64Array = PackedInt64Array([0, 0, 0, 0]);
@@ -178,7 +178,7 @@ static func decompress(input : PackedByteArray, expected : int) -> PackedByteArr
 			position += 1;
 	return output if position == expected && ! decoder.failed else PackedByteArray();
 
-static func read_literal(decoder : SWFLZMAReader, literals : PackedInt32Array, base : int, match_byte : int) -> int :
+static func read_literal(decoder : SwfLZMAReader, literals : PackedInt32Array, base : int, match_byte : int) -> int :
 	var node : int = 1;
 	while (node < 256) :
 		var context : int = node;

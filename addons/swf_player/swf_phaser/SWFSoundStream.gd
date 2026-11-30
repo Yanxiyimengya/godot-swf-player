@@ -1,8 +1,8 @@
 @tool
 extends RefCounted;
 
-const Sound = preload("SWFSound.gd");
-const Reader = preload("SWFReader.gd");
+const Sound = preload("SwfSound.gd");
+const Reader = preload("SwfReader.gd");
 
 var properties : Dictionary;
 var data : PackedByteArray = PackedByteArray();

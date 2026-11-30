@@ -1,4 +1,4 @@
-class_name SWFAnimationShape extends Resource;
+class_name SwfAnimationShape extends Resource;
 ## 表示一个SWF矢量形状
 
 @export var bounds : Rect2; ## 形状可见边界
@@ -7,6 +7,6 @@ class_name SWFAnimationShape extends Resource;
 @export var has_strokes : bool = false; ## 是否包含描边
 @export var rect_strokes : Rect2i; ## 描边边界
 @export var stroke_rect_morph : Rect2i; ## 变形后的描边边界
-@export var fill_styles : Array[SWFAnimationFillStyle];
-@export var line_styles : Array[SWFAnimationLineStyle];
+@export var fill_styles : Array[SwfAnimationFillStyle];
+@export var line_styles : Array[SwfAnimationLineStyle];
 @export var points : Array[Vector2] = []; ## 形状路径信息

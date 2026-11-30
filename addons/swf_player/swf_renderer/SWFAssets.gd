@@ -1,18 +1,18 @@
 @tool
 extends RefCounted;
 
-const Geometry = preload("SWFGeometry.gd");
-const FillShader : Shader = preload("shaders/SWFFill.gdshader");
+const Geometry = preload("SwfGeometry.gd");
+const FillShader : Shader = preload("shaders/SwfFill.gdshader");
 const GRADIENT_RANGE : float = 819.2;
 const MORPH_CACHE_LIMIT : int = 128;
 const MATERIAL_CACHE_LIMIT : int = 768;
 
-var film : SWFFilm;
+var film : SwfFilm;
 var static_meshes : Dictionary = {};
 var morph_meshes : Dictionary = {};
 var materials : Dictionary = {};
 
-func _init(movie : SWFFilm) -> void :
+func _init(movie : SwfFilm) -> void :
 	film = movie;
 
 func primitives(character : int, ratio : int, screen_matrix : Transform2D) -> Array :

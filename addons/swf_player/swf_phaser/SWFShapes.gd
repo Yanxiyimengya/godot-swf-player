@@ -1,7 +1,7 @@
 @tool
 extends RefCounted;
 
-const Reader = preload("SWFReader.gd");
+const Reader = preload("SwfReader.gd");
 
 static func read(r : Reader, tag : int) -> Dictionary :
 	var bounds : Rect2 = r.rect();

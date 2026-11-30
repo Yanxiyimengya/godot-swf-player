@@ -1,19 +1,19 @@
 @tool
 @icon("../icons/swf_sprite_2d.png")
-class_name SWFSprite2D extends Sprite2D;
+class_name SwfSprite2D extends Sprite2D;
 
 signal swf_frame_changed(frame : int);
 signal animation_finished;
 
-const Timeline = preload("../swf_phaser/SWFTimeline.gd");
-const Assets = preload("SWFAssets.gd");
-const SWFCompositor = preload("SWFCompositor.gd");
-const AudioPlayback = preload("SWFAudioPlayback.gd");
-const SpriteTexture = preload("SWFSpriteTexture.gd");
+const Timeline = preload("../swf_phaser/SwfTimeline.gd");
+const Assets = preload("SwfAssets.gd");
+const SwfCompositor = preload("SwfCompositor.gd");
+const AudioPlayback = preload("SwfAudioPlayback.gd");
+const SpriteTexture = preload("SwfSpriteTexture.gd");
 const ZERO_COLOR : Color = Color(0, 0, 0, 0);
 const MAX_NESTING : int = 64;
 
-@export var swf_film : SWFFilm :
+@export var swf_film : SwfFilm :
 	set(value) :
 		if (swf_film == value) :
 			return;
@@ -99,7 +99,7 @@ var _time : float = 0.0;
 var _tick : int = -1;
 var _dirty : bool = false;
 var _assets : Assets;
-var _compositor : SWFCompositor;
+var _compositor : SwfCompositor;
 var _layouts : Dictionary = {};
 var _samples : Dictionary = {};
 var _audio : AudioPlayback;
@@ -431,7 +431,7 @@ func _rebuild() -> void :
 		return;
 	if (_compositor == null) :
 		_assets = Assets.new(swf_film);
-		_compositor = SWFCompositor.new(self, _assets);
+		_compositor = SwfCompositor.new(self, _assets);
 	_compositor.scale = effect_resolution;
 	var stage : Rect2 = swf_film.stage_rect;
 	var source_rect : Rect2 = Rect2(_source_rect.position + stage.position, _source_rect.size);
@@ -601,6 +601,6 @@ func _append_object(output : Array, objects : Array, masks : Array, placement : 
 	output.append(group);
 
 func _group(entries : Array) -> Dictionary :
-	var bounds : Rect2 = SWFCompositor.bounds_of(entries);
+	var bounds : Rect2 = SwfCompositor.bounds_of(entries);
 	return {"children": entries, "bounds": bounds, "background_bounds": bounds,
 		"masks": [], "blend": 0, "filters": [], "background": ZERO_COLOR};

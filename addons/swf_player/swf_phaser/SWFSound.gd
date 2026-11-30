@@ -1,7 +1,7 @@
 @tool
 extends RefCounted;
 
-const Reader = preload("SWFReader.gd");
+const Reader = preload("SwfReader.gd");
 const RATES : Array = [5512, 11025, 22050, 44100];
 const INDEX_DELTA : Array = [
 	[-1, 2], [-1, -1, 2, 4], [-1, -1, -1, -1, 2, 4, 6, 8],

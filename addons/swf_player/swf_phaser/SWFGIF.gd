@@ -1,7 +1,7 @@
 @tool
 extends RefCounted;
 
-const Reader = preload("SWFReader.gd");
+const Reader = preload("SwfReader.gd");
 const MAX_PIXELS : int = 16777216;
 
 static func decode(data : PackedByteArray) -> Image :

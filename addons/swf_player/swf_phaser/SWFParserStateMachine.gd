@@ -1,10 +1,10 @@
-class_name SWFParserStateMachine extends RefCounted;
+class_name SwfParserStateMachine extends RefCounted;
 ## 用于构建时间轴序列合集的状态机
 ## 它主要维护一个以深度区分的时间轴的关键帧状态机,并提供方法将当前帧的处理推送至时间轴
 
 var current_frame : int = 1;
-var timelines : Dictionary[int, SWFAnimationTimeline] = {}; # 时间轴集合
-var timeline_states : Dictionary[int, SWFAnimationKeyFrame] = {}; # 时间轴上的帧
+var timelines : Dictionary[int, SwfAnimationTimeline] = {}; # 时间轴集合
+var timeline_states : Dictionary[int, SwfAnimationKeyFrame] = {}; # 时间轴上的帧
 var states_changed_in_current_frame : Dictionary[int, bool] = {}; # 所有时间轴上的帧是否在这一帧发生改变?
 var timeline_pervious : Dictionary[int, int] = {}; # 记录时间轴上的上一个有效帧
 
@@ -15,7 +15,7 @@ func get_frame_attribute(layer : int, property : String) -> Variant :
 
 func set_frame_attribute(layer : int, property : String, value : Variant) : 
 	if (!timeline_states.has(layer)) : 
-		timeline_states[layer] = SWFAnimationKeyFrame.new();
+		timeline_states[layer] = SwfAnimationKeyFrame.new();
 		states_changed_in_current_frame[layer] = true;
 	var property_value : Variant = timeline_states[layer].get(property);
 	if (property_value == null || property_value == value) : 
@@ -23,7 +23,7 @@ func set_frame_attribute(layer : int, property : String, value : Variant) :
 	timeline_states[layer].set(property, value);
 	states_changed_in_current_frame[layer] = true;
 
-func set_frmae(layer : int, new_frame : SWFAnimationKeyFrame) : 
+func set_frmae(layer : int, new_frame : SwfAnimationKeyFrame) : 
 	if (new_frame == null) : 
 		return clear_frame(layer);
 	timeline_states[layer] = new_frame.duplicate(true);
@@ -35,7 +35,7 @@ func clear_frame(layer : int) :
 
 func update_layer(layer : int) : 
 	if (!timelines.has(layer)) : 
-		timelines[layer] = SWFAnimationTimeline.new();
+		timelines[layer] = SwfAnimationTimeline.new();
 		timelines[layer].depth = layer;
 	if (!timeline_states.has(layer)) : 
 		return;
@@ -61,6 +61,6 @@ func submit_frames() :
 	current_frame += 1;
 	# 更新全部图层,并累加帧
 
-func get_result() -> Dictionary[int, SWFAnimationTimeline] : 
+func get_result() -> Dictionary[int, SwfAnimationTimeline] : 
 	return timelines;
 	# 返回时间轴结果
