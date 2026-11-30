@@ -129,6 +129,9 @@ func _exit_tree() -> void :
 func _process(delta : float) -> void :
 	if (playing) :
 		advance(delta);
+	if (! _dirty && _compositor != null && _compositor.pass_cursor > 0 && is_visible_in_tree()
+			&& _compositor.update_pixel_scale(_offscreen_pixel_scale())) :
+		_invalidate();
 	if (_audio != null) :
 		_audio.update(absf(speed));
 		if (_audio.voices.is_empty()) :
@@ -295,7 +298,8 @@ func _set_time(value : float, force : bool) -> void :
 			swf_frame_changed.emit(current_frame);
 
 func _sync_processing() -> void :
-	set_process((playing && swf_film != null) || _audio != null);
+	set_process((playing && swf_film != null) || _audio != null
+		|| (_compositor != null && _compositor.pass_cursor > 0));
 
 func _film_changed() -> void :
 	var library : AnimationLibrary = get_animation_library();
@@ -432,7 +436,8 @@ func _rebuild() -> void :
 	if (_compositor == null) :
 		_assets = Assets.new(swf_film);
 		_compositor = SwfCompositor.new(self, _assets);
-	_compositor.scale = effect_resolution;
+	var had_offscreen_passes : bool = _compositor.pass_cursor > 0;
+	_compositor.pixel_scale = _offscreen_pixel_scale();
 	var stage : Rect2 = swf_film.stage_rect;
 	var source_rect : Rect2 = Rect2(_source_rect.position + stage.position, _source_rect.size);
 	var display_transform : Transform2D = _display_transform(source_rect, _destination_rect);
@@ -454,6 +459,13 @@ func _rebuild() -> void :
 	if (should_crop) :
 		crop = stage.intersection(source_rect) if region_enabled || hframes > 1 || vframes > 1 else stage;
 	_compositor.render(entries, stage, clip_to_stage, background, display_transform, should_crop, crop, _clip_uv);
+	if (had_offscreen_passes != (_compositor.pass_cursor > 0)) :
+		_sync_processing();
+
+func _offscreen_pixel_scale() -> Vector2 :
+	var transform : Transform2D = get_viewport().get_final_transform() * get_global_transform_with_canvas();
+	var density : Vector2 = Vector2(transform.x.length(), transform.y.length());
+	return density.min(Vector2.ONE) * effect_resolution;
 
 # 查询可在 Sprite2D 发出下一次绘制通知之前发生，所以使用当前属性
 func _current_display_transform() -> Transform2D :

@@ -194,4 +194,3 @@ static func read_literal(decoder : SwfLZMAReader, literals : PackedInt32Array, b
 			match_byte = -1;
 		node = (node << 1) | digit;
 	return node - 256;
-
