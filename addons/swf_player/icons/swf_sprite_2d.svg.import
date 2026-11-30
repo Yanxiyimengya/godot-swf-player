@@ -2,16 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckib5wumsxrid"
-path="res://.godot/imported/swf_sprite_2d.png-61e30b4a1003c0ac186dcefa3098fa93.ctex"
+uid="uid://cxfktvonvpkrm"
+path="res://.godot/imported/swf_sprite_2d.svg-05034cc7751cd2289e3f14e7755aa30f.ctex"
 metadata={
+"has_editor_variant": true,
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://addons/swf_player/icons/swf_sprite_2d.png"
-dest_files=["res://.godot/imported/swf_sprite_2d.png-61e30b4a1003c0ac186dcefa3098fa93.ctex"]
+source_file="res://addons/swf_player/icons/swf_sprite_2d.svg"
+dest_files=["res://.godot/imported/swf_sprite_2d.svg-05034cc7751cd2289e3f14e7755aa30f.ctex"]
 
 [params]
 
@@ -38,3 +39,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=true
+editor/convert_colors_with_editor_theme=true
