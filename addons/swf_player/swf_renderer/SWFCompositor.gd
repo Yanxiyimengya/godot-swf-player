@@ -61,6 +61,8 @@ var passes : Array[DrawTarget] = [];
 var order : Array[DrawTarget] = [];
 var previous_pass : RID;
 var pass_cursor : int = 0;
+var content_bounds : Rect2;
+var drawing_suppressed : bool = false;
 var frame_refs : Array[Resource] = [];
 var composite : ShaderMaterial;
 var blend_materials : Dictionary = {};
@@ -82,19 +84,33 @@ func release() -> void :
 	frame_refs.clear();
 
 func render(entries : Array, stage : Rect2, clip_to_stage : bool, background : Color,
-		display_transform : Transform2D = Transform2D.IDENTITY, should_crop : bool = false, crop : Rect2 = Rect2(), clip_uv : bool = false) -> void :
-	root.start();
+		display_transform : Transform2D, should_crop : bool, crop : Rect2, clip_uv : bool, visible_region : Rect2) -> void :
 	root.transform = display_transform;
+	var bounds : Rect2;
+	if (should_crop) :
+		bounds = crop.grow(1.0).intersection(stage) if ! clip_uv && ! clip_to_stage && crop.has_area() else crop;
+	else :
+		bounds = bounds_of(entries);
+		if (background.a > 0.0) :
+			bounds = bounds.merge(stage) if bounds.has_area() else stage;
+	content_bounds = bounds.grow(2.0) if bounds.has_area() else bounds;
+	if (is_outside(visible_region)) :
+		if (! drawing_suppressed) :
+			root.start();
+			root.finish();
+			pass_cursor = 0;
+			order.clear();
+			frame_refs.clear();
+			for target : DrawTarget in passes :
+				target.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED;
+		drawing_suppressed = true;
+		return;
+	drawing_suppressed = false;
+	root.start();
 	pass_cursor = 0;
 	order.clear();
 	frame_refs.clear();
-	var isolate : bool = should_crop || needs_backdrop(entries);
-	if (isolate) :
-		var bounds : Rect2 = bounds_of(entries);
-		if (should_crop) :
-			bounds = crop.grow(1.0).intersection(stage) if ! clip_uv && ! clip_to_stage && crop.has_area() else crop;
-		elif (background.a > 0.0) :
-			bounds = bounds.merge(stage) if bounds.has_area() else stage;
+	if (should_crop || needs_backdrop(entries)) :
 		if (bounds.has_area()) :
 			var view : DrawTarget = acquire(bounds);
 			draw_background(view, stage, background);
@@ -116,6 +132,9 @@ func render(entries : Array, stage : Rect2, clip_to_stage : bool, background : C
 		RenderingServer.viewport_set_parent_viewport(previous_pass, owner.get_viewport().get_viewport_rid());
 	for i in range(pass_cursor, passes.size()) :
 		passes[i].viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED;
+
+func is_outside(visible_region : Rect2) -> bool :
+	return visible_region.has_area() && content_bounds.has_area() && ! visible_region.intersects(content_bounds);
 
 func needs_backdrop(entries : Array) -> bool :
 	for entry : Dictionary in entries :

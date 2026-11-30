@@ -129,9 +129,12 @@ func _exit_tree() -> void :
 func _process(delta : float) -> void :
 	if (playing) :
 		advance(delta);
-	if (! _dirty && _compositor != null && _compositor.pass_cursor > 0 && is_visible_in_tree()
-			&& _compositor.update_pixel_scale(_offscreen_pixel_scale())) :
-		_invalidate();
+	if (! _dirty && _compositor != null && is_visible_in_tree()) :
+		var viewport_matrix : Transform2D = _viewport_matrix();
+		var region : Rect2 = _visible_region(viewport_matrix * _compositor.root.transform);
+		if (_compositor.is_outside(region) != _compositor.drawing_suppressed || (_compositor.pass_cursor > 0
+				&& _compositor.update_pixel_scale(_offscreen_pixel_scale(viewport_matrix)))) :
+			_invalidate();
 	if (_audio != null) :
 		_audio.update(absf(speed));
 		if (_audio.voices.is_empty()) :
@@ -298,8 +301,7 @@ func _set_time(value : float, force : bool) -> void :
 			swf_frame_changed.emit(current_frame);
 
 func _sync_processing() -> void :
-	set_process((playing && swf_film != null) || _audio != null
-		|| (_compositor != null && _compositor.pass_cursor > 0));
+	set_process(swf_film != null || _audio != null);
 
 func _film_changed() -> void :
 	var library : AnimationLibrary = get_animation_library();
@@ -436,8 +438,8 @@ func _rebuild() -> void :
 	if (_compositor == null) :
 		_assets = Assets.new(swf_film);
 		_compositor = SwfCompositor.new(self, _assets);
-	var had_offscreen_passes : bool = _compositor.pass_cursor > 0;
-	_compositor.pixel_scale = _offscreen_pixel_scale();
+	var viewport_matrix : Transform2D = _viewport_matrix();
+	_compositor.pixel_scale = _offscreen_pixel_scale(viewport_matrix);
 	var stage : Rect2 = swf_film.stage_rect;
 	var source_rect : Rect2 = Rect2(_source_rect.position + stage.position, _source_rect.size);
 	var display_transform : Transform2D = _display_transform(source_rect, _destination_rect);
@@ -458,14 +460,22 @@ func _rebuild() -> void :
 	var should_crop : bool = region_enabled || hframes > 1 || vframes > 1 || clip_to_stage;
 	if (should_crop) :
 		crop = stage.intersection(source_rect) if region_enabled || hframes > 1 || vframes > 1 else stage;
-	_compositor.render(entries, stage, clip_to_stage, background, display_transform, should_crop, crop, _clip_uv);
-	if (had_offscreen_passes != (_compositor.pass_cursor > 0)) :
-		_sync_processing();
+	var region : Rect2 = _visible_region(viewport_matrix * display_transform);
+	_compositor.render(entries, stage, clip_to_stage, background, display_transform, should_crop, crop, _clip_uv, region);
 
-func _offscreen_pixel_scale() -> Vector2 :
-	var transform : Transform2D = get_viewport().get_final_transform() * get_global_transform_with_canvas();
+func _viewport_matrix() -> Transform2D :
+	return get_viewport().get_final_transform() * get_global_transform_with_canvas();
+
+func _offscreen_pixel_scale(transform : Transform2D) -> Vector2 :
 	var density : Vector2 = Vector2(transform.x.length(), transform.y.length());
 	return density.min(Vector2.ONE) * effect_resolution;
+
+func _visible_region(transform : Transform2D) -> Rect2 :
+	var viewport : Viewport = get_viewport();
+	var size : Vector2 = viewport.size if viewport is Window || viewport is SubViewport else viewport.get_visible_rect().size;
+	if (size.x <= 0.0 || size.y <= 0.0 || absf(transform.determinant()) < 0.00000001) :
+		return Rect2();
+	return transform.affine_inverse() * Rect2(Vector2.ZERO, size).grow(2.0);
 
 # 查询可在 Sprite2D 发出下一次绘制通知之前发生，所以使用当前属性
 func _current_display_transform() -> Transform2D :
