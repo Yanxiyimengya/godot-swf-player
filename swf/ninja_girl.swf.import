@@ -1,0 +1,15 @@
+[remap]
+
+importer="ym.swf_player.plugin"
+importer_version=7
+type="Resource"
+uid="uid://chbuyoppmgv1f"
+path="res://.godot/imported/ninja_girl.swf-85530175b1cbcca533aff6b8a48b093f.res"
+
+[deps]
+
+source_file="res://swf/ninja_girl.swf"
+dest_files=["res://.godot/imported/ninja_girl.swf-85530175b1cbcca533aff6b8a48b093f.res"]
+
+[params]
+

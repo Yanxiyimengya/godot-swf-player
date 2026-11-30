@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://8o6xrc2hoe4s"]
+
+[ext_resource type="Script" uid="uid://ccvsqybuhykli" path="res://addons/swf_player/swf_renderer/SWFSprite2D.gd" id="1_n51mc"]
+[ext_resource type="Resource" uid="uid://df25313b20do7" path="res://swf/rocket_landing.swf" id="2_8lvy3"]
+
+[node name="Example" type="Node2D" unique_id=915614222]
+
+[node name="RocketLanding" type="Sprite2D" parent="." unique_id=975692229]
+scale = Vector2(0.599074, 0.599074)
+centered = false
+script = ExtResource("1_n51mc")
+swf_film = ExtResource("2_8lvy3")
+playing = true
+interpolate_frames = true
+current_frame = 621
+clip_to_stage = true
+draw_stage_background = true
+metadata/_custom_type_script = "uid://ccvsqybuhykli"
