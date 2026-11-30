@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://467w8dek1v7"]
 
 [ext_resource type="Script" uid="uid://bg3xql5vw0xhr" path="res://addons/swf_player/editor/SwfPreview.gd" id="1_preview"]
-[ext_resource type="Script" uid="uid://b85wny8711l5o" path="res://addons/swf_player/swf_renderer/SwfSprite2D.gd" id="2_sprite"]
+[ext_resource type="Script" uid="uid://b85wny8711l5o" path="res://addons/swf_player/swf_renderer/SWFSprite2D.gd" id="2_sprite"]
 
 [node name="SwfPreview" type="VBoxContainer" unique_id=1144095276]
 offset_right = 312.0
