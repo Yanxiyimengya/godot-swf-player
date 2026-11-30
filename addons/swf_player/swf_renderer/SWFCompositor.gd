@@ -84,28 +84,16 @@ func release() -> void :
 	frame_refs.clear();
 
 func render(entries : Array, stage : Rect2, clip_to_stage : bool, background : Color,
-		display_transform : Transform2D, should_crop : bool, crop : Rect2, clip_uv : bool, visible_region : Rect2) -> void :
-	root.transform = display_transform;
+		display_transform : Transform2D = Transform2D.IDENTITY, should_crop : bool = false, crop : Rect2 = Rect2(), clip_uv : bool = false, visible_region : Rect2 = Rect2()) -> void :
 	var bounds : Rect2;
 	if (should_crop) :
-		bounds = crop.grow(1.0).intersection(stage) if ! clip_uv && ! clip_to_stage && crop.has_area() else crop;
+		bounds = crop_target_bounds(stage, crop, clip_to_stage, clip_uv);
 	else :
 		bounds = bounds_of(entries);
 		if (background.a > 0.0) :
 			bounds = bounds.merge(stage) if bounds.has_area() else stage;
-	content_bounds = bounds.grow(2.0) if bounds.has_area() else bounds;
-	if (is_outside(visible_region)) :
-		if (! drawing_suppressed) :
-			root.start();
-			root.finish();
-			pass_cursor = 0;
-			order.clear();
-			frame_refs.clear();
-			for target : DrawTarget in passes :
-				target.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED;
-		drawing_suppressed = true;
+	if (suppress_if_outside(bounds, display_transform, visible_region)) :
 		return;
-	drawing_suppressed = false;
 	root.start();
 	pass_cursor = 0;
 	order.clear();
@@ -132,6 +120,24 @@ func render(entries : Array, stage : Rect2, clip_to_stage : bool, background : C
 		RenderingServer.viewport_set_parent_viewport(previous_pass, owner.get_viewport().get_viewport_rid());
 	for i in range(pass_cursor, passes.size()) :
 		passes[i].viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED;
+
+static func crop_target_bounds(stage : Rect2, crop : Rect2, clip_to_stage : bool, clip_uv : bool) -> Rect2 :
+	return crop.grow(1.0).intersection(stage) if ! clip_uv && ! clip_to_stage && crop.has_area() else crop;
+
+func suppress_if_outside(bounds : Rect2, display_transform : Transform2D, visible_region : Rect2) -> bool :
+	root.transform = display_transform;
+	content_bounds = bounds.grow(2.0) if bounds.has_area() else bounds;
+	var outside : bool = is_outside(visible_region);
+	if (outside && ! drawing_suppressed) :
+		root.start();
+		root.finish();
+		pass_cursor = 0;
+		order.clear();
+		frame_refs.clear();
+		for target : DrawTarget in passes :
+			target.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED;
+	drawing_suppressed = outside;
+	return outside;
 
 func is_outside(visible_region : Rect2) -> bool :
 	return visible_region.has_area() && content_bounds.has_area() && ! visible_region.intersects(content_bounds);

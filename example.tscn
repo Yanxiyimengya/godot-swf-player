@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://8o6xrc2hoe4s"]
 
 [ext_resource type="Script" uid="uid://cifnm7abl0uv4" path="res://example.gd" id="1_example"]
-[ext_resource type="Script" uid="uid://b85wny8711l5o" path="res://addons/swf_player/swf_renderer/SwfSprite2D.gd" id="2_sprite"]
+[ext_resource type="Script" uid="uid://b85wny8711l5o" path="res://addons/swf_player/swf_renderer/SWFSprite2D.gd" id="2_sprite"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toolbar"]
 content_margin_left = 12.0
@@ -43,6 +43,7 @@ unique_name_in_owner = true
 script = ExtResource("2_sprite")
 interpolate_frames = true
 draw_stage_background = true
+effect_resolution = 4.0
 
 [node name="Status" type="Label" parent="Layout/Preview" unique_id=395784932]
 unique_name_in_owner = true

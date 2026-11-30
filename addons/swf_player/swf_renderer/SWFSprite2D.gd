@@ -7,7 +7,7 @@ signal animation_finished;
 
 const Timeline = preload("../swf_phaser/SwfTimeline.gd");
 const Assets = preload("SwfAssets.gd");
-const SwfCompositor = preload("SwfCompositor.gd");
+const SwfCompositor = preload("SWFCompositor.gd");
 const AudioPlayback = preload("SwfAudioPlayback.gd");
 const SpriteTexture = preload("SwfSpriteTexture.gd");
 const ZERO_COLOR : Color = Color(0, 0, 0, 0);
@@ -444,6 +444,17 @@ func _rebuild() -> void :
 	var source_rect : Rect2 = Rect2(_source_rect.position + stage.position, _source_rect.size);
 	var display_transform : Transform2D = _display_transform(source_rect, _destination_rect);
 	_screen_matrix = get_global_transform_with_canvas() * display_transform;
+	var region : Rect2 = _visible_region(viewport_matrix * display_transform);
+	var background : Color = swf_film.background_color if draw_stage_background else ZERO_COLOR;
+	var uses_sprite_region : bool = region_enabled || hframes > 1 || vframes > 1;
+	var should_crop : bool = uses_sprite_region || clip_to_stage;
+	var crop : Rect2 = Rect2();
+	if (should_crop) :
+		crop = stage.intersection(source_rect) if uses_sprite_region else stage;
+		var crop_bounds : Rect2 = SwfCompositor.crop_target_bounds(stage, crop, clip_to_stage, _clip_uv);
+		# 固定输出边界可在采样时间轴前判断
+		if (_compositor.suppress_if_outside(crop_bounds, display_transform, region)) :
+			return;
 	_samples.clear();
 	var entries : Array;
 	var clip : Animation = _clip();
@@ -455,12 +466,6 @@ func _rebuild() -> void :
 		var state : Dictionary = Timeline.DEFAULT.duplicate();
 		state.character = character_id;
 		entries = _collect_object(state, 0, Transform2D.IDENTITY, Color.WHITE, ZERO_COLOR, false, 0);
-	var background : Color = swf_film.background_color if draw_stage_background else ZERO_COLOR;
-	var crop : Rect2 = Rect2();
-	var should_crop : bool = region_enabled || hframes > 1 || vframes > 1 || clip_to_stage;
-	if (should_crop) :
-		crop = stage.intersection(source_rect) if region_enabled || hframes > 1 || vframes > 1 else stage;
-	var region : Rect2 = _visible_region(viewport_matrix * display_transform);
 	_compositor.render(entries, stage, clip_to_stage, background, display_transform, should_crop, crop, _clip_uv, region);
 
 func _viewport_matrix() -> Transform2D :
