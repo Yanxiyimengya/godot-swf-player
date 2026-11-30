@@ -5,7 +5,9 @@ const Assets = preload("SwfAssets.gd");
 const CompositeShader : Shader = preload("shaders/SwfComposite.gdshader");
 const BlendShader : Shader = preload("shaders/SwfBlend.gdshader");
 const FilterShader : Shader = preload("shaders/SwfFilter.gdshader");
-const MAX_TEXTURE_SIDE : float = 4096.0;
+const MAX_TEXTURE_SIDE : int = 4096;
+const TARGET_SIZE_STEP : int = 16;
+const TARGET_SHRINK_MARGIN : float = 4.0;
 
 class DrawTarget :
 	var viewport : SubViewport;
@@ -53,7 +55,7 @@ class DrawTarget :
 
 var assets : Assets;
 var owner : Node2D;
-var scale : float = 1.0;
+var pixel_scale : Vector2 = Vector2.ONE;
 var root : DrawTarget = DrawTarget.new();
 var passes : Array[DrawTarget] = [];
 var order : Array[DrawTarget] = [];
@@ -122,9 +124,35 @@ func needs_backdrop(entries : Array) -> bool :
 			return true;
 	return false;
 
+func update_pixel_scale(value : Vector2) -> bool :
+	if (pixel_scale.is_equal_approx(value)) :
+		return false;
+	pixel_scale = value;
+	for i : int in pass_cursor :
+		var target : DrawTarget = passes[i];
+		if (target_size(target.bounds, target.viewport.size) != target.viewport.size) :
+			return true;
+	return false;
+
+func target_size(bounds : Rect2, current : Vector2i) -> Vector2i :
+	var pixels : Vector2 = bounds.size * pixel_scale;
+	var longest : float = maxf(pixels.x, pixels.y);
+	if (longest > MAX_TEXTURE_SIDE) :
+		pixels *= MAX_TEXTURE_SIDE / longest;
+	return Vector2i(target_axis(pixels.x, current.x), target_axis(pixels.y, current.y));
+
+func target_axis(pixels : float, current : int) -> int :
+	var requested : int = clampi(ceili(pixels / TARGET_SIZE_STEP) * TARGET_SIZE_STEP, 2, MAX_TEXTURE_SIDE);
+	# 缩小留出余量，避免在分档边界反复分配
+	if (requested < current && pixels > current - TARGET_SIZE_STEP - TARGET_SHRINK_MARGIN) :
+		return current;
+	return requested;
+
 func acquire(bounds : Rect2) -> DrawTarget :
-	if (pass_cursor == passes.size()) :
-		var target : DrawTarget = DrawTarget.new();
+	var create : bool = pass_cursor == passes.size();
+	var target : DrawTarget;
+	if (create) :
+		target = DrawTarget.new();
 		target.viewport = SubViewport.new();
 		target.viewport.world_2d = World2D.new();
 		target.viewport.disable_3d = true;
@@ -133,17 +161,20 @@ func acquire(bounds : Rect2) -> DrawTarget :
 		target.viewport.handle_input_locally = false;
 		target.viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR;
 		target.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED;
-		owner.add_child(target.viewport, false, Node.INTERNAL_MODE_BACK);
 		target.canvas = target.viewport.world_2d.canvas;
 		passes.append(target);
-	var target : DrawTarget = passes[pass_cursor];
+	else :
+		target = passes[pass_cursor];
 	pass_cursor += 1;
 	target.start();
 	target.bounds = bounds;
-	var resolution : float = minf(scale, MAX_TEXTURE_SIDE / maxf(bounds.size.x, bounds.size.y));
-	var dimensions : Vector2 = (bounds.size * resolution).ceil().max(Vector2(2, 2));
-	target.viewport.size = Vector2i(dimensions);
-	var factor : Vector2 = dimensions / bounds.size;
+	var current : Vector2i = target.viewport.size;
+	var dimensions : Vector2i = target_size(bounds, Vector2i.ZERO if create else current);
+	if (dimensions != current) :
+		target.viewport.size = dimensions;
+	if (create) :
+		owner.add_child(target.viewport, false, Node.INTERNAL_MODE_BACK);
+	var factor : Vector2 = Vector2(dimensions) / bounds.size;
 	target.transform = Transform2D(Vector2(factor.x, 0), Vector2(0, factor.y), -bounds.position * factor);
 	return target;
 

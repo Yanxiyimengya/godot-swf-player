@@ -169,4 +169,3 @@ func color_transform(alpha : bool) -> Array[Color] :
 			sb(count) / 255.0 if alpha else 0.0);
 	align_byte();
 	return [mult, add];
-
