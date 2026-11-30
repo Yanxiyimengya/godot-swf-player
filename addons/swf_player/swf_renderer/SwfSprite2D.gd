@@ -1,5 +1,5 @@
 @tool
-@icon("../icons/swf_sprite_2d.png")
+@icon("../icons/swf_sprite_2d.svg")
 class_name SwfSprite2D extends Sprite2D;
 
 signal swf_frame_changed(frame : int);
