@@ -2,11 +2,11 @@
 
 <div align="center">
 
-<img src="assets/icon_color.svg" width="144" alt="GodotSwfPlayer" />
+<img src="/docs/assets/icon_color.svg" width="144" alt="GodotSwfPlayer" />
 
 **SWF タイムラインをインポートして再生する Godot プラグイン**
 
-[简体中文](README_zh.md) | [English](../README.md) | 日本語 | [Español](README_es.md) | [العربية](README_ar.md)
+[简体中文](/docs/README_zh.md) | [English](/README.md) | 日本語 | [Español](/docs/README_es.md) | [العربية](/docs/README_ar.md)
 
 [![GitHub Stars](https://img.shields.io/github/stars/Yanxiyimengya/godot-swf-player?style=flat&logo=github&label=Stars)](https://github.com/Yanxiyimengya/godot-swf-player/stargazers)
 [![Bilibili](https://img.shields.io/badge/Bilibili-烟汐忆梦_YM-FF8800.svg?style=flat-square)](https://space.bilibili.com/481430814)
@@ -17,15 +17,15 @@ GodotSwfPlayer は `.swf` ファイルを `SwfFilm` リソースとしてイン�
 
 ## クイックスタート
 
-サンプルプロジェクトは Godot 4.7.2 と Compatibility レンダラーで動作確認しています。
-
-1. [`addons/swf_player`](../addons/swf_player/) をプロジェクトの `addons/` ディレクトリにコピーし、**プロジェクト → プロジェクト設定 → プラグイン** で **swf_player** を有効にします。
+1. [`addons/swf_player`](/addons/swf_player/) をプロジェクトの `addons/` ディレクトリにコピーし、**プロジェクト → プロジェクト設定 → プラグイン** で **swf_player** を有効にします。
 2. `SwfSprite2D` ノードを追加します。インポートした SWF を **SWF Film** プロパティに割り当てるか、ファイルシステムドックからシーンツリー上のノードへドラッグします。
 3. インスペクターで **Playing** を有効にするとプレビューできます。**Interpolate Frames** を有効にすると動きが滑らかになり、**Play Once** を有効にすると最終フレームで停止します。
 
 ## サンプル
 
-このリポジトリを Godot プロジェクトとして開き、[`example.tscn`](../example.tscn) を開いて **F6** を押します。下部のバーには [`swf/`](../swf/) 内のインポート済み素材が表示されます。ファイルを選ぶと最初のフレームから再生します。プレビューはウィンドウに合わせて拡大縮小され、一時停止と再再生ができます。
+このリポジトリを Godot プロジェクトとして開き、[`example.tscn`](/example.tscn) を開いて **F6** を押します。下部のバーには [`swf/`](/swf/) 内のインポート済み素材が表示されます。ファイルを選ぶと最初のフレームから再生します。プレビューはウィンドウに合わせて拡大縮小され、一時停止と再再生ができます。
+
+![Godot のサンプルシーンでの rocket_landing.swf の再生プレビュー](/docs/assets/rocket_landing.gif)
 
 ## 再生 API
 
@@ -37,7 +37,7 @@ GodotSwfPlayer は `.swf` ファイルを `SwfFilm` リソースとしてイン�
 | タイムラインとトラックを調べる | `get_animation_library()`, `get_track_depths()`, `get_track(depth)` |
 | 配置されたオブジェクトの基準点を取得する | `get_track_object_position(depth, use_global_position)` |
 
-トラックは SWF の表示リストにおける深度で識別します。Godot のグローバル座標を取得するには `true` を渡します。現在のフレームのその深度にオブジェクトがなければ `null` が返ります。入れ子のクリップでは、親クリップの深度を順に並べてオプション引数 `parent_depth_path` に渡します。API の詳細は [`SwfSprite2D.gd`](../addons/swf_player/swf_renderer/SwfSprite2D.gd) を参照してください。
+トラックは SWF の表示リストにおける深度で識別します。Godot のグローバル座標を取得するには `true` を渡します。現在のフレームのその深度にオブジェクトがなければ `null` が返ります。入れ子のクリップでは、親クリップの深度を順に並べてオプション引数 `parent_depth_path` に渡します。API の詳細は [`SwfSprite2D.gd`](/addons/swf_player/swf_renderer/SwfSprite2D.gd) を参照してください。
 
 ## 対応形式
 
@@ -47,4 +47,5 @@ GodotSwfPlayer は `.swf` ファイルを `SwfFilm` リソースとしてイン�
 - **ブレンドモード** — Normal、Layer、Multiply、Screen、Lighten、Darken、Difference、Add、Subtract、Invert、Alpha、Erase、Overlay、HardLight。
 - **フィルター** — ドロップシャドウ、ぼかし、グロー、ベベル、グラデーショングロー、畳み込み、カラーマトリックス、グラデーションベベル。
 
-ActionScript、外部 SWF からのシンボルのインポート、9 スライススケーリング（`DefineScalingGrid`）には現在対応していません。ぼかしは最大 8 パスで、225 要素を超える畳み込みカーネルはスキップされます。ブレンド、マスク、フィルターを複雑に組み合わせると、Flash Player と描画結果が異なる場合があります。
+> [!IMPORTANT]
+> ZWS は LZMA 圧縮を使用します。Godot には LZMA デコーダーが内蔵されていないため、このプラグインでは GDScript で展開します。CWS より大幅に時間がかかる場合があるため、形式を選ぶ際はご注意ください。

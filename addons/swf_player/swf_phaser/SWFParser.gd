@@ -5,6 +5,7 @@ const Reader = preload("SwfReader.gd");
 const Timeline = preload("SwfTimeline.gd");
 const Shapes = preload("SwfShapes.gd");
 const Bitmaps = preload("SwfBitmaps.gd");
+const BitmapBatch = preload("SwfBitmapBatch.gd");
 const LZMA = preload("SwfLZMA.gd");
 const Filters = preload("SwfFilters.gd");
 const StaticSymbols = preload("SwfStaticSymbols.gd");
@@ -17,11 +18,12 @@ var jpeg_tables : PackedByteArray = PackedByteArray();
 var unhandled : Dictionary = {};
 var static_symbols : StaticSymbols = StaticSymbols.new();
 var next_stream_sound : int = -1;
+var bitmap_batch : BitmapBatch;
 
-static func parse(data : PackedByteArray) -> Variant :
-	return SwfParser.new().decode(data);
+static func parse(data : PackedByteArray, use_bitmap_gpu : bool = false) -> Variant :
+	return SwfParser.new().decode(data, use_bitmap_gpu);
 
-func decode(data : PackedByteArray) -> Variant :
+func decode(data : PackedByteArray, use_bitmap_gpu : bool = false) -> Variant :
 	if (data.size() < 8) :
 		return ERR_FILE_CORRUPT;
 	var size : int = data.decode_u32(4);
@@ -46,13 +48,37 @@ func decode(data : PackedByteArray) -> Variant :
 	if (r.failed || film.frame_rate <= 0.0 || ! film.stage_rect.has_area()) :
 		return ERR_FILE_CORRUPT;
 	film.animation_library = AnimationLibrary.new();
+	if (use_bitmap_gpu && OS.get_thread_caller_id() == OS.get_main_thread_id()
+			&& ! RenderingServer.get_video_adapter_name().is_empty()) :
+		bitmap_batch = BitmapBatch.new(film.images);
 	var root : Animation = read_timeline(r, 0, count, 0);
+	if (bitmap_batch != null) :
+		if (root != null && ! r.failed) :
+			bitmap_batch.flush();
+		bitmap_batch.release();
+		bitmap_batch = null;
 	if (root == null || r.failed) :
 		return ERR_FILE_CORRUPT;
 	film.total_frame = maxi(1, roundi(root.length * film.frame_rate));
 	film.unsupported_tags = PackedInt32Array(unhandled.keys());
 	film.unsupported_tags.sort();
 	return film;
+
+func read_bitmap(item : Reader, tag : int) -> void :
+	var character : int = item.u16();
+	if (bitmap_batch != null && bitmap_batch.has_pending(character)) :
+		bitmap_batch.flush();
+	var image : Image;
+	if (tag == 20 || tag == 36) :
+		image = Bitmaps.lossless(item, tag == 36, bitmap_batch, character);
+		if (image == null && bitmap_batch != null && bitmap_batch.has_pending(character)) :
+			return;
+	else :
+		image = Bitmaps.jpeg(item, tag, jpeg_tables);
+	if (image != null) :
+		film.images[character] = ImageTexture.create_from_image(image);
+	else :
+		unhandled[tag] = true;
 
 func read_timeline(r : Reader, id : int, count : int, nesting : int) -> Animation :
 	if (nesting > 32) :
@@ -88,12 +114,7 @@ func read_timeline(r : Reader, id : int, count : int, nesting : int) -> Animatio
 			28 :
 				timeline.remove(item.u16());
 			6, 20, 21, 35, 36, 90 :
-				var character : int = item.u16();
-				var image : Image = Bitmaps.lossless(item, tag == 36) if tag in [20, 36] else Bitmaps.jpeg(item, tag, jpeg_tables);
-				if (image != null) :
-					film.images[character] = ImageTexture.create_from_image(image);
-				else :
-					unhandled[tag] = true;
+				read_bitmap(item, tag);
 			8 :
 				jpeg_tables = bytes;
 			9 :

@@ -5,7 +5,11 @@ const Reader = preload("SwfReader.gd");
 const GIF = preload("SwfGIF.gd");
 const MAX_PIXELS : int = 16777216;
 
-static func lossless(r : Reader, with_alpha : bool) -> Image :
+# 统一 CPU 与着色器的舍入结果
+static var _argb_table : PackedByteArray = _create_argb_table();
+
+static func lossless(r : Reader, with_alpha : bool,
+		batch : RefCounted = null, character : int = 0) -> Image :
 	var format : int = r.u8();
 	var width : int = r.u16();
 	var height : int = r.u16();
@@ -24,6 +28,11 @@ static func lossless(r : Reader, with_alpha : bool) -> Image :
 	var raw : PackedByteArray = r.bytes(r.remaining()).decompress(expected, FileAccess.COMPRESSION_DEFLATE);
 	if (raw.size() != expected) :
 		return null;
+	if (format == 5 && with_alpha) :
+		var size : Vector2i = Vector2i(width, height);
+		if (batch != null && batch.enqueue(character, size, raw)) :
+			return null;
+		return argb_to_image(size, raw);
 	var rgba : PackedByteArray = PackedByteArray();
 	rgba.resize(width * height * 4);
 	for y in height :
@@ -47,6 +56,31 @@ static func lossless(r : Reader, with_alpha : bool) -> Image :
 					put_color(rgba, dst, raw[src + 1], raw[src + 2], raw[src + 3],
 						raw[src] if with_alpha else 255, with_alpha);
 	return Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, rgba);
+
+static func argb_table() -> PackedByteArray :
+	return _argb_table;
+
+static func _create_argb_table() -> PackedByteArray :
+	var table : PackedByteArray = PackedByteArray();
+	table.resize(256 * 256);
+	for alpha : int in 256 :
+		var scale : float = 255.0 / alpha if alpha != 0 else 1.0;
+		for channel : int in 256 :
+			table[alpha * 256 + channel] = mini(255, roundi(channel * scale));
+	return table;
+
+static func argb_to_image(size : Vector2i, raw : PackedByteArray) -> Image :
+	var rgba : PackedByteArray = PackedByteArray();
+	rgba.resize(raw.size());
+	var table : PackedByteArray = _argb_table;
+	for byte : int in range(0, raw.size(), 4) :
+		var alpha : int = raw[byte];
+		var offset : int = alpha << 8;
+		rgba[byte] = table[offset + raw[byte + 1]];
+		rgba[byte + 1] = table[offset + raw[byte + 2]];
+		rgba[byte + 2] = table[offset + raw[byte + 3]];
+		rgba[byte + 3] = alpha;
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, rgba);
 
 static func jpeg(r : Reader, tag : int, tables : PackedByteArray) -> Image :
 	var alpha : PackedByteArray = PackedByteArray();

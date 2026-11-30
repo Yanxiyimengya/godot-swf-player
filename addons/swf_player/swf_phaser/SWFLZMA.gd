@@ -39,12 +39,12 @@ class SwfLZMAReader :
 		return input[cursor - 1];
 
 	func normalize() -> void :
-		if (range_value < TOP) :
-			range_value <<= 8;
-			code = ((code << 8) | byte()) & 0xffffffff;
+		range_value <<= 8;
+		code = ((code << 8) | byte()) & 0xffffffff;
 
 	func bit(model : PackedInt32Array, index : int) -> int :
-		normalize();
+		if (range_value < TOP) :
+			normalize();
 		var chance : int = model[index];
 		var boundary : int = (range_value >> 11) * chance;
 		if (code < boundary) :
@@ -74,7 +74,8 @@ class SwfLZMAReader :
 	func direct(count : int) -> int :
 		var result : int = 0;
 		for i in count :
-			normalize();
+			if (range_value < TOP) :
+				normalize();
 			range_value >>= 1;
 			result <<= 1;
 			if (code >= range_value) :
@@ -131,7 +132,7 @@ static func decompress(input : PackedByteArray, expected : int) -> PackedByteArr
 				if (repeats[0] >= position) :
 					return PackedByteArray();
 				match_byte = output[position - repeats[0] - 1];
-			last = read_literal(decoder, literals, literal_base, match_byte);
+			last = decoder.tree(literals, literal_base, 8) if match_byte < 0 else read_literal(decoder, literals, literal_base, match_byte);
 			output[position] = last;
 			position += 1;
 			if (state < 4) :
@@ -172,10 +173,11 @@ static func decompress(input : PackedByteArray, expected : int) -> PackedByteArr
 		var back : int = repeats[0] + 1;
 		if (back > position || back > dict_size || length > expected - position) :
 			return PackedByteArray();
+		var source : int = position - back;
 		for i in length :
-			last = output[position - back];
-			output[position] = last;
-			position += 1;
+			output[position + i] = output[source + i];
+		position += length;
+		last = output[position - 1];
 	return output if position == expected && ! decoder.failed else PackedByteArray();
 
 static func read_literal(decoder : SwfLZMAReader, literals : PackedInt32Array, base : int, match_byte : int) -> int :

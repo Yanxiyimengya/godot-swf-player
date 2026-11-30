@@ -2,11 +2,11 @@
 
 <div align="center">
 
-<img src="assets/icon_color.svg" width="144" alt="GodotSwfPlayer" />
+<img src="/docs/assets/icon_color.svg" width="144" alt="GodotSwfPlayer" />
 
 **Un complemento de Godot para importar y reproducir líneas de tiempo SWF**
 
-[简体中文](README_zh.md) | [English](../README.md) | [日本語](README_ja.md) | Español | [العربية](README_ar.md)
+[简体中文](/docs/README_zh.md) | [English](/README.md) | [日本語](/docs/README_ja.md) | Español | [العربية](/docs/README_ar.md)
 
 [![GitHub Stars](https://img.shields.io/github/stars/Yanxiyimengya/godot-swf-player?style=flat&logo=github&label=Stars)](https://github.com/Yanxiyimengya/godot-swf-player/stargazers)
 [![Bilibili](https://img.shields.io/badge/Bilibili-烟汐忆梦_YM-FF8800.svg?style=flat-square)](https://space.bilibili.com/481430814)
@@ -17,15 +17,15 @@ GodotSwfPlayer importa archivos `.swf` como recursos `SwfFilm`. Añade un `SwfSp
 
 ## Inicio rápido
 
-El proyecto de ejemplo se probó con Godot 4.7.2 y el renderizador Compatibility.
-
-1. Copia [`addons/swf_player`](../addons/swf_player/) en el directorio `addons/` de tu proyecto y activa **swf_player** en **Proyecto → Ajustes del proyecto → Complementos**.
+1. Copia [`addons/swf_player`](/addons/swf_player/) en el directorio `addons/` de tu proyecto y activa **swf_player** en **Proyecto → Ajustes del proyecto → Complementos**.
 2. Añade un nodo `SwfSprite2D`. Asigna un SWF importado a la propiedad **SWF Film** o arrástralo desde el panel Sistema de archivos hasta el nodo en el árbol de la escena.
 3. Activa **Playing** en el Inspector para previsualizar la animación. Activa **Interpolate Frames** para suavizar las transiciones o **Play Once** para detener la reproducción en el último fotograma.
 
 ## Ejemplo
 
-Abre este repositorio como un proyecto de Godot, abre [`example.tscn`](../example.tscn) y pulsa **F6** para ejecutar la escena. La barra inferior muestra los recursos importados de [`swf/`](../swf/). Selecciona un archivo para reproducirlo desde el primer fotograma. La vista previa se ajusta al tamaño de la ventana y ofrece controles para pausar y volver a reproducir.
+Abre este repositorio como un proyecto de Godot, abre [`example.tscn`](/example.tscn) y pulsa **F6** para ejecutar la escena. La barra inferior muestra los recursos importados de [`swf/`](/swf/). Selecciona un archivo para reproducirlo desde el primer fotograma. La vista previa se ajusta al tamaño de la ventana y ofrece controles para pausar y volver a reproducir.
+
+![Vista previa de rocket_landing.swf en la escena de ejemplo de Godot](/docs/assets/rocket_landing.gif)
 
 ## API de reproducción
 
@@ -37,7 +37,7 @@ Abre este repositorio como un proyecto de Godot, abre [`example.tscn`](../exampl
 | Consultar líneas de tiempo y pistas | `get_animation_library()`, `get_track_depths()`, `get_track(depth)` |
 | Obtener el punto de registro de un objeto colocado | `get_track_object_position(depth, use_global_position)` |
 
-Cada pista se identifica por su profundidad en la lista de visualización SWF. Pasa `true` para obtener coordenadas globales de Godot. Si el fotograma actual no tiene ningún objeto a esa profundidad, la consulta devuelve `null`. Para clips anidados, pasa las profundidades de los clips antecesores en el argumento opcional `parent_depth_path`. Consulta la API completa en [`SwfSprite2D.gd`](../addons/swf_player/swf_renderer/SwfSprite2D.gd).
+Cada pista se identifica por su profundidad en la lista de visualización SWF. Pasa `true` para obtener coordenadas globales de Godot. Si el fotograma actual no tiene ningún objeto a esa profundidad, la consulta devuelve `null`. Para clips anidados, pasa las profundidades de los clips antecesores en el argumento opcional `parent_depth_path`. Consulta la API completa en [`SwfSprite2D.gd`](/addons/swf_player/swf_renderer/SwfSprite2D.gd).
 
 ## Formatos compatibles
 
@@ -47,4 +47,5 @@ Cada pista se identifica por su profundidad en la lista de visualización SWF. P
 - **Modos de fusión** — Normal, Layer, Multiply, Screen, Lighten, Darken, Difference, Add, Subtract, Invert, Alpha, Erase, Overlay y HardLight.
 - **Filtros** — Sombra paralela, desenfoque, resplandor, bisel, resplandor degradado, convolución, matriz de color y bisel degradado.
 
-Actualmente no se admite ActionScript, la importación de símbolos de SWF externos ni el escalado en nueve segmentos (`DefineScalingGrid`). El desenfoque usa hasta ocho pasadas y se omiten los núcleos de convolución con más de 225 elementos. Las combinaciones complejas de fusión, máscaras y filtros pueden producir resultados distintos de los de Flash Player.
+> [!IMPORTANT]
+> ZWS usa compresión LZMA. Godot carece de un decodificador LZMA integrado, por lo que el complemento lo decodifica en GDScript. La descompresión puede ser considerablemente más lenta que con CWS. Tenlo en cuenta al elegir el formato.

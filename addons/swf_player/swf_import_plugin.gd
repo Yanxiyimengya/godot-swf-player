@@ -37,13 +37,17 @@ func _get_priority() -> float :
 func _get_import_order() -> int :
 	return ResourceImporter.IMPORT_ORDER_DEFAULT;
 
+func _can_import_threaded() -> bool :
+	# 离屏绘制需要在主线程执行
+	return false;
+
 func _import(source_file : String, save_path : String, _options : Dictionary,
 		_platform_variants : Array[String], _gen_files : Array[String]) -> Error :
 	var file : FileAccess = FileAccess.open(source_file, FileAccess.READ);
 	if (file == null) :
 		return FileAccess.get_open_error();
-	var result : Variant = SwfParser.parse(file.get_buffer(file.get_length()));
-	if (result is not SwfFilm) :
+	var result : Variant = SwfParser.parse(file.get_buffer(file.get_length()), true);
+	if (!(result is SwfFilm)) :
 		return result;
 	if (! result.unsupported_tags.is_empty()) :
 		push_warning("%s: SWF tags without complete support %s" % [source_file, result.unsupported_tags]);
