@@ -42,7 +42,6 @@ color = Color(0.045, 0.055, 0.073, 1)
 unique_name_in_owner = true
 script = ExtResource("2_sprite")
 interpolate_frames = true
-clip_to_stage = true
 draw_stage_background = true
 
 [node name="Status" type="Label" parent="Layout/Preview" unique_id=395784932]

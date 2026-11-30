@@ -95,4 +95,3 @@ static func put_color(out : PackedByteArray, dst : int, red : int, green : int, 
 	out[dst + 1] = mini(255, roundi(green * scale));
 	out[dst + 2] = mini(255, roundi(blue * scale));
 	out[dst + 3] = alpha;
-

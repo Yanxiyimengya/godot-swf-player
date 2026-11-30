@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/swf_player/editor/SwfPreview.gd" id="1_preview"]
+[ext_resource type="Script" path="res://addons/swf_player/swf_renderer/SwfSprite2D.gd" id="2_sprite"]
+
+[sub_resource type="World2D" id="World2D_preview"]
+resource_local_to_scene = true
+
+[node name="SwfPreview" type="VBoxContainer"]
+script = ExtResource("1_preview")
+
+[node name="ViewportContainer" type="SubViewportContainer" parent="."]
+custom_minimum_size = Vector2(0, 160)
+mouse_filter = 2
+stretch = true
+
+[node name="Viewport" type="SubViewport" parent="ViewportContainer"]
+world_2d = SubResource("World2D_preview")
+transparent_bg = true
+disable_3d = true
+gui_disable_input = true
+
+[node name="Sprite" type="Sprite2D" parent="ViewportContainer/Viewport"]
+centered = false
+script = ExtResource("2_sprite")
+clip_to_stage = true
+audio_enabled = false
+
+[node name="Controls" type="HBoxContainer" parent="."]
+
+[node name="Play" type="Button" parent="Controls"]
+disabled = true
+toggle_mode = true
+text = "Play"
+
+[node name="Frame" type="HSlider" parent="Controls"]
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 1.0
+step = 1.0
+value = 1.0
+editable = false
+
+[node name="Counter" type="Label" parent="Controls"]
+text = "0 / 0"
+horizontal_alignment = 2
+
+[connection signal="size_changed" from="ViewportContainer/Viewport" to="." method="_fit_stage"]
+[connection signal="swf_frame_changed" from="ViewportContainer/Viewport/Sprite" to="." method="_update_frame"]
+[connection signal="toggled" from="Controls/Play" to="." method="_toggle_playback"]
+[connection signal="value_changed" from="Controls/Frame" to="." method="_seek"]
