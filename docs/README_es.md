@@ -49,3 +49,7 @@ Cada pista se identifica por su profundidad en la lista de visualización SWF. P
 
 > [!IMPORTANT]
 > ZWS usa compresión LZMA. Godot carece de un decodificador LZMA integrado, por lo que el complemento lo decodifica en GDScript. La descompresión puede ser considerablemente más lenta que con CWS. Tenlo en cuenta al elegir el formato.
+
+## Donaciones
+
+Si quieres apoyar el desarrollo del proyecto, visita la [página de donaciones](https://github.com/Yanxiyimengya/Donate).

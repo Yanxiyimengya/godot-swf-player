@@ -49,3 +49,7 @@ A track is identified by its SWF display-list depth. Pass `true` for Godot globa
 
 > [!IMPORTANT]
 > ZWS uses LZMA compression. Godot has no built-in LZMA decoder, so the plugin decodes it in GDScript. Decompression can be considerably slower than with CWS. Keep this in mind when choosing a format.
+
+## Donations
+
+If you would like to support development, visit the [donation page](https://github.com/Yanxiyimengya/Donate).

@@ -49,3 +49,7 @@ GodotSwfPlayer 将 `.swf` 文件导入为 `SwfFilm` 资源。将 `SwfSprite2D` �
 
 > [!IMPORTANT]
 > ZWS 解码依赖 LZMA 编码，由于 Godot 没有实现基于此编码的解压缩算法，因此在 GDScript 中原生解码，解压缩效率对比 CWS 可能会有很大的差距，请谨慎考虑使用。
+
+## 捐赠
+
+如果你愿意支持项目开发，欢迎访问[捐赠页面](https://github.com/Yanxiyimengya/Donate)。

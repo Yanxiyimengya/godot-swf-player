@@ -49,3 +49,7 @@ GodotSwfPlayer は `.swf` ファイルを `SwfFilm` リソースとしてイン�
 
 > [!IMPORTANT]
 > ZWS は LZMA 圧縮を使用します。Godot には LZMA デコーダーが内蔵されていないため、このプラグインでは GDScript で展開します。CWS より大幅に時間がかかる場合があるため、形式を選ぶ際はご注意ください。
+
+## 寄付
+
+開発を支援していただける方は、[寄付ページ](https://github.com/Yanxiyimengya/Donate)をご覧ください。
