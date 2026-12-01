@@ -222,13 +222,33 @@ func draw_entries(target : DrawTarget, entries : Array) -> void :
 			continue;
 		if (entry.has("primitives")) :
 			draw_primitives(target, entry);
+		elif (entry.has("text")) :
+			draw_text(target, entry);
 		else :
 			draw_group(target, entry);
 
+func draw_text(target : DrawTarget, entry : Dictionary) -> void :
+	var font : Font = ThemeDB.fallback_font;
+	var item : RID = target.next_item();
+	RenderingServer.canvas_item_set_transform(item, target.transform);
+	var alignment : HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT;
+	if (entry.align == "center") :
+		alignment = HORIZONTAL_ALIGNMENT_CENTER;
+	elif (entry.align == "right") :
+		alignment = HORIZONTAL_ALIGNMENT_RIGHT;
+	var position : Vector2 = entry.bounds.position + Vector2(2.0, 2.0 + font.get_ascent(entry.size));
+	var line_height : float = font.get_height(entry.size);
+	for line : String in entry.text.split("\n") :
+		if (position.y >= entry.bounds.end.y) :
+			break;
+		font.draw_string(item, position, line, alignment, maxf(0.0, entry.bounds.size.x - 4.0), entry.size, entry.color);
+		position.y += line_height;
+
 func draw_primitives(target : DrawTarget, entry : Dictionary) -> void :
 	var matrix : Transform2D = target.transform * entry.matrix;
+	var provider : Assets = entry.get("assets", assets);
 	for primitive : Dictionary in entry.primitives :
-		var material : ShaderMaterial = assets.material(primitive, entry.multiply, entry.add, entry.mask_only);
+		var material : ShaderMaterial = provider.material(primitive, entry.multiply, entry.add, entry.mask_only);
 		var mesh : ArrayMesh = primitive.mesh;
 		frame_refs.append(material);
 		frame_refs.append(mesh);

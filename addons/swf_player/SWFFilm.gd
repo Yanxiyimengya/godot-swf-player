@@ -2,6 +2,7 @@
 @icon("./icons/flash.svg")
 class_name SwfFilm extends Resource;
 
+@export var source_path : String;
 @export var version : int = 0;
 @export var is_compression : bool = false;
 @export var stage_rect : Rect2 = Rect2();
@@ -13,6 +14,19 @@ class_name SwfFilm extends Resource;
 @export var shapes : Dictionary[int, Dictionary] = {};
 @export var symbols : Dictionary[String, int] = {};
 @export var static_symbols : Dictionary[int, Array] = {};
+@export var frame_commands : Dictionary = {};
+@export var symbol_classes : Dictionary[String, int] = {};
+@export var exported_symbols : Dictionary[String, int] = {};
+@export var imported_symbols : Array[Dictionary] = [];
+@export var binary_data : Dictionary[int, PackedByteArray] = {};
+@export var init_actions : Dictionary[int, PackedByteArray] = {};
+@export var frame_actions : Dictionary = {};
+@export var abc_tag_codes : PackedInt32Array = PackedInt32Array();
+@export var abc_blocks : Array[PackedByteArray] = [];
+@export var uses_avm2 : bool = false;
+@export var buttons : Dictionary = {};
+@export var button_release_actions : Dictionary = {};
+@export var scaling_grids : Dictionary[int, Rect2] = {};
 @export var sounds : Dictionary[int, Dictionary] = {};
 @export var unsupported_tags : PackedInt32Array = PackedInt32Array();
 

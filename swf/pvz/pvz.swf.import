@@ -1,0 +1,15 @@
+[remap]
+
+importer="ym.swf_player.plugin"
+importer_version=10
+type="Resource"
+uid="uid://b0oyfiedser82"
+path="res://.godot/imported/pvz.swf-0afab220eb1c8e209ea04cbd5ca023ec.res"
+
+[deps]
+
+source_file="res://swf/pvz/pvz.swf"
+dest_files=["res://.godot/imported/pvz.swf-0afab220eb1c8e209ea04cbd5ca023ec.res"]
+
+[params]
+

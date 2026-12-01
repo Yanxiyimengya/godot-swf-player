@@ -39,9 +39,9 @@ func _connect_scene_tree_drop() -> void :
 func _assign_dropped_swf(files : PackedStringArray, path : NodePath, section : int) -> void :
 	if (section != 0 || files.size() != 1 || files[0].get_extension().to_lower() != "swf") :
 		return;
-	var sprite : SwfSprite2D = _scene_tree_editor.get_node_or_null(path) as SwfSprite2D;
+	var sprite : Node = _scene_tree_editor.get_node_or_null(path);
 	var scene : Node = EditorInterface.get_edited_scene_root();
-	if (sprite == null || scene == null || (sprite != scene && !scene.is_ancestor_of(sprite))) :
+	if (!(sprite is SwfSprite2D || sprite is SwfPlayerCanvas) || scene == null || (sprite != scene && !scene.is_ancestor_of(sprite))) :
 		return;
 	if (sprite != scene && sprite.owner != scene && (sprite.owner == null || !scene.is_editable_instance(sprite.owner))) :
 		return;

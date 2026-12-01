@@ -94,7 +94,9 @@ func material(primitive : Dictionary, mult : Color, add : Color, mask : bool) ->
 			mat.set_shader_parameter("fill_y", inverse.y);
 			mat.set_shader_parameter("fill_origin", inverse.origin);
 			if (type >= 64) :
-				var texture : Texture2D = film.images.get(fill.bitmap);
+				var texture : Texture2D = fill.get("texture");
+				if (texture == null) :
+					texture = film.images.get(fill.get("bitmap", 0));
 				if (texture == null) :
 					mat.set_shader_parameter("fill_type", 0);
 					mat.set_shader_parameter("solid_color", Color.TRANSPARENT);

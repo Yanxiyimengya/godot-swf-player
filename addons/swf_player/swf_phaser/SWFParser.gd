@@ -85,6 +85,7 @@ func read_timeline(r : Reader, id : int, count : int, nesting : int) -> Animatio
 		r.failed = true;
 		return null;
 	var timeline : Timeline = Timeline.new();
+	var commands : Array[Dictionary] = [];
 	var stream : SoundStream;
 	var ended : bool = false;
 	while (r.remaining() >= 2 && ! r.failed) :
@@ -107,12 +108,16 @@ func read_timeline(r : Reader, id : int, count : int, nesting : int) -> Animatio
 				var character : int = item.u16();
 				film.shapes[character] = Shapes.read(item, tag);
 			4, 26, 70, 94 :
-				read_placement(item, timeline, tag);
+				read_placement(item, timeline, tag, commands);
 			5 :
 				var character : int = item.u16();
-				timeline.remove(item.u16(), character);
+				var depth : int = item.u16();
+				commands.append({"frame": timeline.frame, "tag": tag, "depth": depth, "character": character});
+				timeline.remove(depth, character);
 			28 :
-				timeline.remove(item.u16());
+				var depth : int = item.u16();
+				commands.append({"frame": timeline.frame, "tag": tag, "depth": depth, "character": 0});
+				timeline.remove(depth);
 			6, 20, 21, 35, 36, 90 :
 				read_bitmap(item, tag);
 			8 :
@@ -161,10 +166,48 @@ func read_timeline(r : Reader, id : int, count : int, nesting : int) -> Animatio
 					if (item.failed) :
 						break;
 					film.symbols[name] = character;
+					if (tag == 76) :
+						film.symbol_classes[name] = character;
+					else :
+						film.exported_symbols[name] = character;
+			57, 71 :
+				var url : String = item.string();
+				if (tag == 71) :
+					item.u16();
+				var symbols : Dictionary[int, String] = {};
+				for index : int in range(item.u16()) :
+					var character : int = item.u16();
+					symbols[character] = item.string();
+					if (item.failed) :
+						break;
+				film.imported_symbols.append({"url": url, "symbols": symbols});
+			59 :
+				var character : int = item.u16();
+				film.init_actions[character] = item.bytes(item.remaining());
+			87 :
+				var character : int = item.u16();
+				item.u32();
+				film.binary_data[character] = item.bytes(item.remaining());
 			86 :
 				read_scene_labels(item, timeline);
-			12, 24, 41, 58, 59, 63, 64, 65, 66, 69, 72, 73, 74, 77, 82, 87, 88, 93 :
-				pass; # 动作与元数据不改变显示列表
+			12 :
+				if (! film.frame_actions.has(id)) :
+					film.frame_actions[id] = {};
+				var actions : Dictionary = film.frame_actions[id];
+				if (! actions.has(timeline.frame)) :
+					actions[timeline.frame] = [];
+				actions[timeline.frame].append(bytes);
+				commands.append({"frame": timeline.frame, "tag": tag, "bytes": bytes});
+			69 :
+				film.uses_avm2 = (item.u32() & 8) != 0;
+			72, 82 :
+				film.abc_blocks.append(bytes);
+				film.abc_tag_codes.append(tag);
+			78 :
+				var character : int = item.u16();
+				film.scaling_grids[character] = item.rect();
+			24, 41, 58, 63, 64, 65, 66, 73, 74, 77, 88, 93 :
+				pass;
 			_ :
 				unhandled[tag] = true;
 		if (item.failed) :
@@ -176,6 +219,8 @@ func read_timeline(r : Reader, id : int, count : int, nesting : int) -> Animatio
 		return null;
 	var name : String = "main" if id == 0 else "sprite_%d" % id;
 	finish_stream(stream, timeline);
+	if (!commands.is_empty()) :
+		film.frame_commands[id] = commands;
 	var clip : Animation = timeline.animation(film.frame_rate, name, count);
 	if (! film.animation_library.has_animation(name)) :
 		film.animation_library.add_animation(name, clip);
@@ -205,7 +250,7 @@ func read_scene_labels(r : Reader, timeline : Timeline) -> void :
 				return;
 			timeline.labels[name] = frame;
 
-func read_placement(r : Reader, timeline : Timeline, tag : int) -> void :
+func read_placement(r : Reader, timeline : Timeline, tag : int, commands : Array[Dictionary]) -> void :
 	if (tag == 4) :
 		var character : int = r.u16();
 		var depth : int = r.u16();
@@ -214,6 +259,7 @@ func read_placement(r : Reader, timeline : Timeline, tag : int) -> void :
 			var transform : Array[Color] = r.color_transform(false);
 			data.multiply = transform[0];
 			data.add = transform[1];
+		commands.append({"frame": timeline.frame, "tag": tag, "depth": depth, "properties": data, "move": false});
 		timeline.place(depth, data, false);
 		return;
 	var flags : int = r.u8();
@@ -222,6 +268,7 @@ func read_placement(r : Reader, timeline : Timeline, tag : int) -> void :
 	var data : Dictionary = {};
 	if (extra & 8) || ((extra & 16) && ! (flags & 2)) :
 		var class_name_ref : String = r.string();
+		data.linkage_class = class_name_ref;
 		if (! (flags & 2) && film.symbols.has(class_name_ref)) :
 			data.character = film.symbols[class_name_ref];
 	if (flags & 2) :
@@ -248,4 +295,6 @@ func read_placement(r : Reader, timeline : Timeline, tag : int) -> void :
 		data.visible = r.u8() != 0;
 	if (extra & 64) :
 		data.opaque_background = r.color();
-	timeline.place(depth, data, (flags & 1) != 0);
+	var move : bool = (flags & 1) != 0;
+	commands.append({"frame": timeline.frame, "tag": tag, "depth": depth, "properties": data, "move": move});
+	timeline.place(depth, data, move);

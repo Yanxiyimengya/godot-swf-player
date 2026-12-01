@@ -174,10 +174,11 @@ func push_glyph(placements : Array, font : Dictionary, glyph : int, transform : 
 
 func read_button(r : Reader, tag : int, film : SwfFilm) -> void :
 	var id : int = r.u16();
+	var action_offset : int = 0;
 	if (tag == 34) :
 		r.u8();
-		r.u16();
-	var depths : Dictionary = {};
+		action_offset = r.u16();
+	var states : Array[Dictionary] = [{}, {}, {}, {}];
 	while (! r.failed) :
 		var flags : int = r.u8();
 		if (flags == 0) :
@@ -194,12 +195,31 @@ func read_button(r : Reader, tag : int, film : SwfFilm) -> void :
 				state.filters = Filters.read(r);
 			if (flags & 32) :
 				state.blend = r.u8();
-		if (flags & 1) :
-			depths[depth] = state;
-	var order : Array = depths.keys();
-	order.sort();
-	var placements : Array = [];
-	for depth : int in order :
-		placements.append(depths[depth]);
-	film.static_symbols[id] = placements;
+		for index : int in range(states.size()) :
+			if ((flags & (1 << index)) != 0) :
+				states[index][depth] = state;
+	var placements : Array[Array] = [];
+	for depths : Dictionary in states :
+		var order : Array = depths.keys();
+		order.sort();
+		var parts : Array = [];
+		for depth : int in order :
+			parts.append(depths[depth]);
+		placements.append(parts);
+	film.buttons[id] = placements;
+	film.static_symbols[id] = placements[0];
+	var actions : Array[PackedByteArray] = [];
+	if (tag == 7 && r.remaining() > 0) :
+		actions.append(r.bytes(r.remaining()));
+	elif (action_offset != 0) :
+		while (r.remaining() >= 4 && !r.failed) :
+			var length : int = r.u16();
+			var conditions : int = r.u16();
+			var bytes : PackedByteArray = r.bytes(r.remaining() if length == 0 else length - 4);
+			if ((conditions & 8) != 0) :
+				actions.append(bytes);
+			if (length == 0) :
+				break;
+	if (!actions.is_empty()) :
+		film.button_release_actions[id] = actions;
 

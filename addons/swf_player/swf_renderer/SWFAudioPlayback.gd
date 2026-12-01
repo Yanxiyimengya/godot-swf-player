@@ -27,6 +27,7 @@ func event(id : int, sound : Dictionary, info : Dictionary, path : String, pitch
 	var player : AudioStreamPlayer = AudioStreamPlayer.new();
 	player.stream = sound.stream;
 	player.pitch_scale = maxf(0.01, pitch);
+	player.volume_linear = info.get("volume", 1.0);
 	player.bus = bus;
 	owner.add_child(player, false, Node.INTERNAL_MODE_BACK);
 	var voice : Dictionary = {"id": id, "path": path, "player": player, "begin": begin, "end": end,
