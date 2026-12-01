@@ -2,6 +2,7 @@
 class_name SwfRuntime extends RefCounted;
 
 const Avm2 = preload("avm2/SwfAvm2.gd");
+const AotDomain = preload("kernel/As3Domain.gd");
 const Avm1 = preload("SwfAvm1.gd");
 const MovieSource = preload("SwfMovieSource.gd");
 const DisplayList = preload("SwfDisplayList.gd");
@@ -47,12 +48,20 @@ var script_jump : int = -1;
 var script_generation : int = 0;
 var _avm1 : Avm1;
 var _avm2 : Avm2;
+var _aot_domain : AotDomain;
 var _avm2_has_started : bool = false;
 var _root_display : DisplayList;
+
+func _notification(what : int) -> void :
+	if (what == NOTIFICATION_PREDELETE && _aot_domain != null) :
+		_aot_domain.shutdown();
 
 func reset_scripts() -> void :
 	_avm1 = null;
 	_avm2 = null;
+	if (_aot_domain != null) :
+		_aot_domain.shutdown();
+		_aot_domain = null;
 	_avm2_has_started = false;
 	_root_display = null;
 	script_tick = -1;
@@ -66,50 +75,111 @@ func execute_actions(actions : Array, command : Callable, trace_output : Callabl
 	var vm : Avm1 = _avm1;
 	return vm.execute(actions, command, trace_output);
 
-func start_avm2(film : SwfFilm, trace_output : Callable) -> Error :
+func start_avm2(film : SwfFilm, trace_output : Callable, host : Node = null) -> Error :
 	if (_avm2_has_started) :
+		if (_aot_domain != null) :
+			return _aot_domain.flush_loads(trace_output);
 		return _avm2.flush_loads(trace_output);
 	if (film.abc_blocks.is_empty()) :
 		return OK;
+	_avm2_has_started = true;
+	# Prefer AOT / Mini-JIT execution domain; fall back cleanly to interpreter if unsupported.
+	var dom := AotDomain.new();
+	dom.bitmap_backend.attach_host(host);
+	var aot_status : Error = dom.start(film, trace_output);
+	if (aot_status == OK) :
+		_aot_domain = dom;
+		return OK;
+	dom.shutdown();
 	var vm : Avm2 = Avm2.new();
 	_avm2 = vm;
-	_avm2_has_started = true;
 	return vm.start(film, trace_output);
 
 func run_avm2_frame(frame : int, trace_output : Callable) -> Error :
+	if (_aot_domain != null) :
+		return _aot_domain.run_frame(frame, trace_output);
 	return _avm2.run_frame(frame, trace_output) if _avm2 != null else OK;
 
 func script_diagnostic() -> String :
+	if (_aot_domain != null) :
+		return _aot_domain.diagnostic;
 	return _avm2.diagnostic if _avm2 != null else "";
 
+## Attaches a diagnostic label that appears in every SWF_AOT_PROFILE dump.
+func set_profile_tag(key : String, value : Variant) -> void :
+	if (_aot_domain != null) :
+		_aot_domain.set_profile_tag(key, value);
+
 func clear_script_pointer() -> void :
-	if (_avm2 != null) :
+	if (_aot_domain != null) :
+		_aot_domain.clear_pointer();
+	elif (_avm2 != null) :
 		_avm2.clear_pointer();
 
 func script_pointer(position : Vector2, pressed : int, trace_output : Callable) -> Error :
-	return _avm2.pointer(position, pressed, trace_output) if _avm2 != null && !script_blocked else OK;
+	if (script_blocked) :
+		return OK;
+	if (_aot_domain != null) :
+		return _aot_domain.pointer(position, pressed, trace_output);
+	return _avm2.pointer(position, pressed, trace_output) if _avm2 != null else OK;
 
 func script_key(code : int, event : InputEventKey, trace_output : Callable) -> Error :
-	if (_avm2 == null || script_blocked) :
+	if (script_blocked) :
+		return OK;
+	if (_aot_domain != null) :
+		return _aot_domain.key(code, event.unicode, event.pressed, event.shift_pressed,
+			event.ctrl_pressed, event.alt_pressed, trace_output);
+	if (_avm2 == null) :
 		return OK;
 	return _avm2.key(code, event.unicode, event.pressed, event.shift_pressed,
 		event.ctrl_pressed, event.alt_pressed, trace_output);
 
 func finish_script_update() -> void :
-	if (_avm2 != null && !script_blocked) :
+	if (script_blocked) :
+		return;
+	if (_aot_domain != null) :
+		_aot_domain.finish_update();
+	elif (_avm2 != null) :
 		_avm2.finish_update();
 
 func take_audio_commands() -> Array[Dictionary] :
-	return _avm2.take_audio_commands() if _avm2 != null else [];
+	if (_aot_domain != null) :
+		return _aot_domain.take_audio_commands();
+	if (_avm2 != null) :
+		return _avm2.take_audio_commands();
+	var empty : Array[Dictionary] = [];
+	return empty;
+
+func report_audio_state(positions : Dictionary, finished : Array) -> void :
+	if (_aot_domain != null) :
+		_aot_domain.report_audio_state(positions, finished);
+
+func sync_audio_transforms() -> void :
+	if (_aot_domain != null) :
+		_aot_domain.sync_audio_transforms();
+
+func reset_audio_state() -> void :
+	if (_aot_domain != null) :
+		_aot_domain.reset_audio_state();
 
 func script_render_revision() -> int :
+	if (_aot_domain != null) :
+		return _aot_domain.render_revision;
 	return _avm2.display.revision if _avm2 != null else 0;
 
 func script_rectangles() -> Array[Dictionary] :
-	return _avm2.render_commands() if _avm2 != null && !script_blocked else [];
+	if (script_blocked) :
+		return [];
+	if (_aot_domain != null) :
+		return _aot_domain.render_commands();
+	return _avm2.render_commands() if _avm2 != null else [];
+
+func set_bitmap_render_parent(viewport : RID) -> void :
+	if (_aot_domain != null) :
+		_aot_domain.bitmap_backend.set_render_parent(viewport);
 
 func script_display_list(film : SwfFilm, frame : int) -> Variant :
-	if (_avm2 == null || script_blocked || !film.frame_commands.has(0)) :
+	if ((_aot_domain == null && _avm2 == null) || script_blocked || !film.frame_commands.has(0)) :
 		return null;
 	if (_root_display == null) :
 		_root_display = DisplayList.new();

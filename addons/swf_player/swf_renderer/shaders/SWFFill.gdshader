@@ -10,6 +10,7 @@ uniform vec2 fill_x = vec2(1.0, 0.0);
 uniform vec2 fill_y = vec2(0.0, 1.0);
 uniform vec2 fill_origin = vec2(0.0);
 uniform vec2 bitmap_size = vec2(1.0);
+uniform bool bitmap_premultiplied = false;
 uniform sampler2D bitmap_smooth : filter_linear, repeat_disable;
 uniform sampler2D bitmap_smooth_repeat : filter_linear, repeat_enable;
 uniform sampler2D bitmap_sharp : filter_nearest, repeat_disable;
@@ -91,8 +92,10 @@ void fragment() {
 		} else {
 			result = texture(bitmap_sharp, uv);
 		}
+		if (bitmap_premultiplied && result.a > 0.0) {
+			result.rgb /= result.a;
+		}
 	}
 	result = clamp(result * color_multiply + color_add, vec4(0.0), vec4(1.0)) * item_color;
 	COLOR = vec4(result.rgb * result.a, result.a);
 }
-

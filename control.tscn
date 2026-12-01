@@ -6,6 +6,10 @@
 [sub_resource type="GDScript" id="GDScript_62e2m"]
 script/source = "extends Control;
 
+func _enter_tree() -> void:
+	OS.set_environment(\"SWF_AOT_PROFILE\", \"1\");
+	#OS.set_environment(\"SWF_AUDIO_TRACE\", \"1\");
+
 func _on_swf_player_canvas_script_failed(error: int, frame: int) -> void:
 	print(\"_on_swf_player_canvas_script_failedERROR\",error,\":\",frame);
 

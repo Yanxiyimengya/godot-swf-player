@@ -14,6 +14,10 @@ func _init(bytes : PackedByteArray) -> void :
 func remaining() -> int :
 	return data.size() - pos;
 
+# 未读取的位数，含当前字节中尚未消费的位
+func bits_remaining() -> int :
+	return data.size() * 8 - (pos * 8 + bit_offset);
+
 func align_byte() -> void :
 	if (bit_offset != 0) :
 		pos += 1;

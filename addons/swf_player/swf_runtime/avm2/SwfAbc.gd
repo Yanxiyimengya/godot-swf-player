@@ -19,6 +19,9 @@ var classes : Array[Dictionary] = [];
 var scripts : Array[Dictionary] = [];
 var bodies : Dictionary[int, Dictionary] = {};
 var _reader : Reader;
+var _lookup_cache : Dictionary = {};
+var _local_cache : Dictionary = {};
+var _qualified_cache : Dictionary = {};
 
 static func from_swf_tag(tag : int, bytes : PackedByteArray) -> Variant :
 	var body : PackedByteArray = bytes;
@@ -94,14 +97,18 @@ func decode(bytes : PackedByteArray) -> Error :
 func qualified_name(index : int) -> String :
 	if (index <= 0 || index >= names.size()) :
 		return "";
-	var entry : Dictionary = names[index];
-	return _scoped_name(entry.get("name", 0), entry.get("namespace", 0));
+	if (! _qualified_cache.has(index)) :
+		var entry : Dictionary = names[index];
+		_qualified_cache[index] = _scoped_name(entry.get("name", 0), entry.get("namespace", 0));
+	return _qualified_cache[index];
 
 func local_name(index : int) -> String :
 	if (index <= 0 || index >= names.size()) :
 		return "";
-	var string_index : int = names[index].get("name", 0);
-	return strings[string_index] if string_index >= 0 && string_index < strings.size() else "";
+	if (! _local_cache.has(index)) :
+		var string_index : int = names[index].get("name", 0);
+		_local_cache[index] = strings[string_index] if string_index >= 0 && string_index < strings.size() else "";
+	return _local_cache[index];
 
 func late_lookup_names(index : int, local : String) -> PackedStringArray :
 	var set_index : int = names[index].get("set", 0) if index > 0 && index < names.size() else 0;
@@ -116,13 +123,17 @@ func late_lookup_names(index : int, local : String) -> PackedStringArray :
 func lookup_names(index : int) -> PackedStringArray :
 	if (index <= 0 || index >= names.size()) :
 		return PackedStringArray();
+	if (_lookup_cache.has(index)) :
+		return _lookup_cache[index];
 	var entry : Dictionary = names[index];
 	var set_index : int = entry.get("set", 0);
-	if (set_index <= 0 || set_index >= namespace_sets.size()) :
-		return PackedStringArray([qualified_name(index)]);
 	var result : PackedStringArray = [];
-	for namespace_index : int in namespace_sets[set_index] :
-		result.append(_scoped_name(entry.get("name", 0), namespace_index));
+	if (set_index <= 0 || set_index >= namespace_sets.size()) :
+		result = PackedStringArray([qualified_name(index)]);
+	else :
+		for namespace_index : int in namespace_sets[set_index] :
+			result.append(_scoped_name(entry.get("name", 0), namespace_index));
+	_lookup_cache[index] = result;
 	return result;
 
 func _scoped_name(name_index : int, namespace_index : int) -> String :

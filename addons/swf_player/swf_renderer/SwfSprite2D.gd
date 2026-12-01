@@ -64,6 +64,8 @@ const MAX_NESTING : int = 64;
 
 @export var play_once : bool = false;
 @export var speed : float = 1.0;
+## Largest timeline advance a single rendered frame may perform.
+@export_range(0.001, 1.0, 0.001) var max_frame_step : float = 0.05;
 @export var audio_bus : StringName = &"Master";
 @export var audio_enabled : bool = true :
 	set(value) :
@@ -149,22 +151,32 @@ func _enter_tree() -> void :
 func _exit_tree() -> void :
 	_clear_audio();
 	_release_renderer();
+	_runtime.set_bitmap_render_parent(RID());
 	_dirty = false;
 
 func _process(delta : float) -> void :
+	if (_audio != null) :
+		_audio.update(absf(speed));
+		_runtime.report_audio_state(_audio.positions(), _audio.take_finished());
+		if (_audio.voices.is_empty()) :
+			_audio = null;
+			_sync_processing();
 	if (playing) :
-		advance(delta);
+		# A slow frame must not make the next frame replay more timeline than the
+		# renderer can afford; capping the step keeps playback stable instead of
+		# entering an ever growing catch-up loop.
+		advance(minf(delta, max_frame_step));
 	if (! _dirty && _compositor != null && is_visible_in_tree()) :
 		var viewport_matrix : Transform2D = _viewport_matrix();
 		var region : Rect2 = _visible_region(viewport_matrix * _compositor.root.transform);
 		if (_compositor.is_outside(region) != _compositor.drawing_suppressed || (_compositor.pass_cursor > 0
 				&& _compositor.update_pixel_scale(_offscreen_pixel_scale(viewport_matrix)))) :
 			_invalidate();
-	if (_audio != null) :
-		_audio.update(absf(speed));
-		if (_audio.voices.is_empty()) :
-			_audio = null;
-			_sync_processing();
+	# Drain even while paused so commands cannot pile up and burst on resume.
+	if (As3Object.trace_audio) :
+		As3Object.trace_frame += 1;
+	_runtime.sync_audio_transforms();
+	_apply_script_audio();
 
 func _notification(what : int) -> void :
 	if (what == NOTIFICATION_EDITOR_PRE_SAVE) :
@@ -314,21 +326,25 @@ func _reset_scripts() -> void :
 
 func _advance_scripts(target : float) -> bool :
 	if (script_mode == SwfRuntime.ScriptMode.OFF || _runtime.script_blocked || Engine.is_editor_hint()) :
+		_apply_script_audio();
 		return false;
 	if (swf_film.uses_avm2 || ! swf_film.abc_blocks.is_empty()) :
 		var generation : int = _runtime.script_generation;
 		var revision : int = _runtime.script_render_revision();
-		var status : Error = _runtime.start_avm2(swf_film, script_trace.emit);
+		var status : Error = _runtime.start_avm2(swf_film, script_trace.emit, self);
 		if (_runtime.script_generation != generation) :
 			return true;
 		if (status != OK) :
 			_runtime.script_blocked = true;
 			script_failed.emit(status, current_frame);
+			_apply_script_audio();
 			return false;
 		var through : int = floori(target * _rate() + 0.000001);
 		var count : int = _frame_count(_clip());
 		if (play_once) :
 			through = mini(through, count - 1);
+		var frame_budget_usec : int = int(800000.0 / maxf(1.0, _rate()));
+		var tick_started_usec : int = Time.get_ticks_usec();
 		for tick : int in range(maxi(_runtime.script_tick + 1, _runtime.tick_at(_rate())), mini(through, _runtime.tick_at(_rate()) + 240) + 1) :
 			_runtime.script_tick = tick;
 			status = _runtime.run_avm2_frame(posmod(tick, count), script_trace.emit);
@@ -338,6 +354,14 @@ func _advance_scripts(target : float) -> bool :
 				_runtime.script_blocked = true;
 				script_failed.emit(status, posmod(tick, count) + 1);
 				break;
+			# Apply audio per tick so catch-up frames keep sound timing instead of
+			# flushing a whole backlog at the end.
+			_apply_script_audio();
+			# Prevent catch-up death spiral: if one tick already consumed >80% of the frame budget, stop advancing this frame.
+			if (Time.get_ticks_usec() - tick_started_usec >= frame_budget_usec) :
+				break;
+		_runtime.set_profile_tag("frame", current_frame);
+		_runtime.set_profile_tag("playing", playing);
 		_runtime.finish_script_update();
 		_apply_script_audio();
 		if (revision != _runtime.script_render_revision()) :
@@ -489,11 +513,29 @@ func _apply_script_audio() -> void :
 	var commands : Array[Dictionary] = _runtime.take_audio_commands();
 	if (commands.is_empty() || !audio_enabled || !is_inside_tree()) :
 		return;
+	var now : int = Time.get_ticks_msec();
 	for command : Dictionary in commands :
+		# Drop only stale one-shot SFX that waited through a stall; never drop
+		# stop, volume/transform updates (fades), or music plays.
+		var is_stop : bool = command.get("stop", false);
+		var is_transform : bool = command.get("transform", false);
+		if (!is_stop && !is_transform && now - int(command.get("queued_ms", now)) > 500) :
+			var sdata : Dictionary = command.get("data", {});
+			var is_music : bool = int(command.get("loops", 1)) > 1 || float(sdata.get("length", 0.0)) > 5.0;
+			if (!is_music) :
+				continue;
 		var id : int = -1000000 - int(command.channel);
+		if (As3Object.trace_audio) :
+			print("ATRACE f=", As3Object.trace_frame, " apply ch=", command.channel, " stop=",
+				command.get("stop", false), " transform=", command.get("transform", false),
+				" play=", command.has("data"), " vol=", command.get("volume", -1.0),
+				" age=", now - int(command.get("queued_ms", now)));
 		if (command.get("stop", false)) :
 			if (_audio != null) :
 				_audio.event(id, {}, {"stop": true}, "avm2", speed, audio_bus);
+		elif (command.get("transform", false)) :
+			if (_audio != null) :
+				_audio.set_volume(id, command.volume, command.pan);
 		else :
 			if (_audio == null) :
 				_audio = AudioPlayback.new(self);
@@ -503,6 +545,7 @@ func _clear_audio() -> void :
 	if (_audio != null) :
 		_audio.clear();
 		_audio = null;
+	_runtime.reset_audio_state();
 	_audio_tick = floori(_runtime.time * _rate() + 0.000001) - 1;
 	_sync_processing();
 
@@ -591,6 +634,8 @@ func _rebuild() -> void :
 		entries = _collect_object(state, 0, Transform2D.IDENTITY, Color.WHITE, ZERO_COLOR, false, 0);
 	entries.append_array(_script_render_entries());
 	_compositor.render(entries, stage, clip_to_stage, background, display_transform, should_crop, crop, _clip_uv, region);
+	var bitmap_parent : Viewport = get_viewport() if _compositor.order.is_empty() else _compositor.order[0].viewport;
+	_runtime.set_bitmap_render_parent(bitmap_parent.get_viewport_rid());
 
 func _script_render_entries() -> Array :
 	return _script_entries(_runtime.script_rectangles());
@@ -600,11 +645,39 @@ func _script_entries(commands : Array) -> Array :
 	for command : Dictionary in commands :
 		if (command.has("children")) :
 			var group : Dictionary = _group(_script_entries(command.children));
-			group.filters = command.filters;
-			for filter : Dictionary in command.filters :
-				var pad : Vector2 = filter.blur * 0.5 * filter.passes;
-				group.bounds = group.bounds.grow_individual(pad.x, pad.y, pad.x, pad.y);
+			var filters : Array = command.get("filters", []);
+			group.filters = filters;
+			group.blend = command.get("blend", 0);
+			var mask_cmds : Array = command.get("masks", []);
+			if (!mask_cmds.is_empty()) :
+				group.masks = _script_entries(mask_cmds);
+			for filter : Dictionary in filters :
+				if (filter.has("blur")) :
+					var pad : Vector2 = filter.blur * 0.5 * filter.get("passes", 1);
+					var off : Vector2 = filter.get("offset", Vector2.ZERO);
+					group.bounds = group.bounds.grow_individual(
+						pad.x + maxf(0.0, -off.x), pad.y + maxf(0.0, -off.y),
+						pad.x + maxf(0.0, off.x), pad.y + maxf(0.0, off.y));
 			entries.append(group);
+			continue;
+		if (command.has("graphics_batches")) :
+			var gkey : Variant = command.get("graphics_key");
+			if (!_script_meshes.has(gkey)) :
+				if (_script_meshes.size() >= 128) :
+					_script_meshes.clear();
+				var gparts : Array = [];
+				for batch : Dictionary in command.graphics_batches :
+					_assets.append_primitive(gparts, batch.vertices, batch.fill, 0.0);
+				_script_meshes[gkey] = gparts;
+			entries.append({"primitives": _script_meshes[gkey], "matrix": command.get("matrix", Transform2D.IDENTITY),
+				"bounds": command.get("rect", Rect2()), "multiply": command.get("multiply", Color.WHITE),
+				"add": command.get("add", ZERO_COLOR), "mask_only": false});
+			continue;
+		if (command.has("shape_primitives")) :
+			var shape_mat : Transform2D = command.get("matrix", Transform2D.IDENTITY);
+			var shape_bounds : Rect2 = command.get("rect", Rect2());
+			entries.append({"primitives": command.shape_primitives, "matrix": shape_mat, "bounds": shape_bounds,
+				"multiply": command.get("multiply", Color.WHITE), "add": command.get("add", ZERO_COLOR), "mask_only": false});
 			continue;
 		var rectangle : Rect2 = command.rect;
 		if (command.has("text")) :
@@ -623,14 +696,15 @@ func _script_entries(commands : Array) -> Array :
 			var fill : Dictionary = {"type": 0, "color": color};
 			if (texture != null) :
 				var inverse_size : Vector2 = Vector2.ONE / texture.get_size();
-				fill = {"type": 65, "texture": texture,
+				fill = {"type": 65, "texture": texture, "premultiplied": command.get("premultiplied", false),
 					"matrix": Transform2D(Vector2(inverse_size.x, 0), Vector2(0, inverse_size.y), Vector2.ZERO)};
 			_assets.append_primitive(parts, PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE,
 				Vector2.ZERO, Vector2.ONE, Vector2.DOWN]), fill, 0.0);
 			_script_meshes[key] = parts;
-		var transform := Transform2D(Vector2(rectangle.size.x, 0), Vector2(0, rectangle.size.y), rectangle.position);
+		var transform : Transform2D = command.get("matrix",
+			Transform2D(Vector2(rectangle.size.x, 0), Vector2(0, rectangle.size.y), rectangle.position));
 		entries.append({"primitives": _script_meshes[key], "matrix": transform, "bounds": rectangle,
-			"multiply": Color.WHITE, "add": ZERO_COLOR, "mask_only": false});
+			"multiply": command.get("multiply", Color.WHITE), "add": command.get("add", ZERO_COLOR), "mask_only": false});
 	return entries;
 
 func _viewport_matrix() -> Transform2D :
@@ -878,6 +952,7 @@ func button_pointer(position : Vector2, pressed : int = -1) -> String :
 			_runtime.script_blocked = true;
 			script_failed.emit(status, current_frame);
 			return "";
+		_apply_script_audio();
 		if (revision != _runtime.script_render_revision()) :
 			_invalidate();
 	if (swf_film.stage_rect.has_point(stage_position)) :
@@ -930,6 +1005,8 @@ func script_key(code : int, event : InputEventKey) -> void :
 	if (status != OK) :
 		_runtime.script_blocked = true;
 		script_failed.emit(status, current_frame);
+	else :
+		_apply_script_audio();
 	if (revision != _runtime.script_render_revision() || status != OK) :
 		_invalidate();
 

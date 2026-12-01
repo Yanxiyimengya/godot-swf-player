@@ -1,6 +1,8 @@
 @tool
 extends EditorImportPlugin;
 
+const AotCompiler = preload("swf_aot/SwfAotCompiler.gd");
+
 func _get_importer_name() -> String :
 	return "ym.swf_player.plugin";
 
@@ -17,7 +19,7 @@ func _get_resource_type() -> String :
 	return "Resource";
 
 func _get_format_version() -> int :
-	return 10;
+	return 24;
 
 func _get_preset_count() -> int :
 	return 1;
@@ -52,4 +54,14 @@ func _import(source_file : String, save_path : String, _options : Dictionary,
 	if (! result.unsupported_tags.is_empty()) :
 		push_warning("%s: SWF tags without complete support %s" % [source_file, result.unsupported_tags]);
 	result.source_path = source_file;
+	if (!result.abc_blocks.is_empty()) :
+		var aot : Dictionary = AotCompiler.compile_film(result);
+		if (aot.get("status", FAILED) == OK) :
+			result.aot_format_version = AotCompiler.AOT_FORMAT_VERSION;
+			result.aot_shards = aot.shards;
+			result.aot_shard_sources = aot.get("shard_sources", PackedStringArray());
+			result.aot_class_to_shard = aot.get("class_to_shard", {});
+			result.aot_asset_stubs = aot.asset_stubs;
+		else :
+			push_warning("%s: AOT compile skipped (interpreter fallback active): %s" % [source_file, aot.get("diagnostic", "")]);
 	return ResourceSaver.save(result, save_path + "." + _get_save_extension(), ResourceSaver.FLAG_COMPRESS);

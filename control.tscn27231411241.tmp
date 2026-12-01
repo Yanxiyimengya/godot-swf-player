@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://b0ccuugpjslgm"]
+
+[ext_resource type="Script" uid="uid://cifeia043o7ar" path="res://addons/swf_player/swf_runtime/SwfPlayerCanvas.gd" id="1_0fbet"]
+[ext_resource type="Resource" uid="uid://b0oyfiedser82" path="res://swf/pvz/pvz.swf" id="2_62e2m"]
+
+[sub_resource type="GDScript" id="GDScript_62e2m"]
+script/source = "extends Control;
+
+func _enter_tree() -> void:
+	OS.set_environment(\"SWF_AOT_PROFILE\", \"1\");
+
+func _on_swf_player_canvas_script_failed(error: int, frame: int) -> void:
+	print(\"_on_swf_player_canvas_script_failedERROR\",error,\":\",frame);
+
+
+func _on_swf_player_canvas_script_trace(message: String) -> void:
+	print(\"_on_swf_player_canvas_script_trace\", message);
+"
+
+[node name="Control" type="Control" unique_id=476593132]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = SubResource("GDScript_62e2m")
+
+[node name="SwfPlayerCanvas" type="Control" parent="." unique_id=1827306730]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_0fbet")
+swf_film = ExtResource("2_62e2m")
+metadata/_custom_type_script = "uid://cifeia043o7ar"
+
+[connection signal="script_failed" from="SwfPlayerCanvas" to="." method="_on_swf_player_canvas_script_failed"]
+[connection signal="script_trace" from="SwfPlayerCanvas" to="." method="_on_swf_player_canvas_script_trace"]

@@ -104,6 +104,7 @@ func material(primitive : Dictionary, mult : Color, add : Color, mask : bool) ->
 					var names : Array = ["bitmap_smooth_repeat", "bitmap_smooth", "bitmap_sharp_repeat", "bitmap_sharp"];
 					mat.set_shader_parameter(names[type - 64], texture);
 					mat.set_shader_parameter("bitmap_size", texture.get_size());
+					mat.set_shader_parameter("bitmap_premultiplied", fill.get("premultiplied", false));
 			else :
 				var offsets : PackedFloat32Array = fill.offsets.duplicate();
 				var colors : PackedColorArray = fill.colors.duplicate();

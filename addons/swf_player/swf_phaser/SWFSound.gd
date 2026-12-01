@@ -71,18 +71,30 @@ static func adpcm(r : Reader, channels : int, samples : int) -> PackedByteArray 
 	var output : PackedByteArray = PackedByteArray();
 	if (samples <= 0 || samples * channels * 2 > MAX_PCM_BYTES) :
 		return output;
+	# 部分工具链在编码 ADPCM 时按整字节截断尾部，声明的采样数会略多于实际数据。
+	# 这种情况下解码到最后完整采样即停止，而不是让整个 DefineSound 标签失败。
+	if (r.bits_remaining() < 2) :
+		return output;
 	var bits : int = r.ub(2) + 2;
 	var sign : int = 1 << (bits - 1);
 	var index_table : Array = INDEX_DELTA[bits - 2];
 	var predictors : PackedInt32Array = PackedInt32Array([0, 0]);
 	var indices : PackedInt32Array = PackedInt32Array([0, 0]);
 	output.resize(samples * channels * 2);
+	var written : int = 0;
 	for block in range(0, samples, 4096) :
+		if (r.bits_remaining() < 22 * channels) :
+			break;
 		for channel in channels :
 			predictors[channel] = r.sb(16);
 			indices[channel] = r.ub(6);
 			output.encode_s16((block * channels + channel) * 2, predictors[channel]);
+		written = block + 1;
+		var truncated : bool = false;
 		for sample in range(block + 1, mini(block + 4096, samples)) :
+			if (r.bits_remaining() < bits * channels) :
+				truncated = true;
+				break;
 			for channel in channels :
 				var index : int = indices[channel];
 				var code : int = r.ub(bits);
@@ -95,6 +107,8 @@ static func adpcm(r : Reader, channels : int, samples : int) -> PackedByteArray 
 				predictors[channel] = clampi(predictors[channel] + (-delta if code & sign else delta), -32768, 32767);
 				indices[channel] = clampi(index + int(index_table[magnitude]), 0, 88);
 				output.encode_s16((sample * channels + channel) * 2, predictors[channel]);
-			if (r.failed) :
-				return PackedByteArray();
-	return output if ! r.failed else PackedByteArray();
+			written = sample + 1;
+		if (truncated || r.failed) :
+			break;
+	output.resize(written * channels * 2);
+	return output;

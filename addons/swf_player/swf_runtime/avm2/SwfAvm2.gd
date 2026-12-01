@@ -45,6 +45,9 @@ var _last_opcode : int = 0;
 var _budget : int;
 var _clock_started : int;
 var _virtual_ms : int = 0;
+var _empty_properties : Dictionary = {};
+var _root_names : Dictionary = {};
+var _global_names : Dictionary = {};
 var _decoded : Array[Abc] = [];
 var _unit_sources : Array[String] = [];
 var _pending_loads : Array[Dictionary] = [];
@@ -68,10 +71,18 @@ var _document : Dictionary = {};
 var _stage : Dictionary = {};
 var _frame_scripts : Dictionary[int, Dictionary] = {};
 var _pressed_target : int = -1;
+var _method_cache : Dictionary = {};
+var _slot_types : Dictionary = {};
+var _step_count : int = 0;
 
 func start(film : SwfFilm, trace_output : Callable) -> Error :
 	_budget = INSTRUCTION_LIMIT;
 	_clock_started = Time.get_ticks_msec();
+	if (_root_names.is_empty()) :
+		for name : String in ROOT_CLASSES :
+			_root_names[name] = true;
+		for name : String in GLOBAL_FUNCTIONS :
+			_global_names[name] = true;
 	globals["undefined"] = UNDEFINED;
 	globals["NaN"] = NAN;
 	globals["Infinity"] = INF;
@@ -516,7 +527,11 @@ func _unload(loader : Dictionary) -> void :
 		loader.erase("loaded_id");
 
 func _listeners(owner : Dictionary, event : String) -> Array :
-	return owner.get("listeners", {}).get(event, []);
+	var listeners : Variant = owner.get("listeners");
+	if (!(listeners is Dictionary)) :
+		return _empty_listeners;
+	var list : Variant = (listeners as Dictionary).get(event);
+	return list if (list is Array) else _empty_listeners;
 
 func _dispatch_listeners(listeners : Array, event : Dictionary, trace_output : Callable, target : Dictionary = {}) -> Error :
 	if (!target.is_empty()) :
@@ -547,18 +562,30 @@ func run_frame(frame : int, trace_output : Callable) -> Error :
 	status = _execute(callback.unit, callback.method, trace_output, _document, callback.get("owner", _document.instance_class));
 	return _broadcast_frame("exitFrame", trace_output) if status == OK else status;
 
+var _empty_listeners : Array = [];
+var _frame_targets : Dictionary = {};
+
 func _broadcast_frame(type : String, trace_output : Callable) -> Error :
 	var status : Error = _dispatch_listeners(_listeners(_stage, type), {"type": type}, trace_output, _stage);
 	if (status != OK) :
 		return status;
-	for id : int in display.attached_ids(_document) :
+	if (_frame_targets.is_empty()) :
+		return OK;
+	var stale : Array = [];
+	for id : int in _frame_targets :
 		var object : Dictionary = display.node(id);
+		if (object.is_empty()) :
+			stale.append(id);
+			continue;
 		var listeners : Array = _listeners(object, type);
-		if (!listeners.is_empty()) :
-			status = _dispatch_listeners(listeners, {"type": type}, trace_output, object);
-			if (status != OK) :
-				return status;
-	return OK;
+		if (listeners.is_empty()) :
+			continue;
+		status = _dispatch_listeners(listeners, {"type": type}, trace_output, object);
+		if (status != OK) :
+			break;
+	for id : Variant in stale :
+		_frame_targets.erase(id);
+	return status;
 
 func key(code : int, character : int, pressed : bool, shift : bool, control : bool,
 		alt : bool, trace_output : Callable) -> Error :
@@ -615,6 +642,23 @@ func _on_stage(object : Dictionary) -> bool :
 
 func _instance_method(receiver : Dictionary, name : String, search_from : Variant = null, kind : int = 1) -> Dictionary :
 	var on_class : bool = receiver.has("class") && search_from == null;
+	if (search_from == null) :
+		var start : Dictionary = receiver.get("class" if on_class else "instance_class", {});
+		if (start.has("unit")) :
+			var bucket : Dictionary = _method_cache.get(Vector3i(start.unit, start.index, kind + int(on_class) * 8), {});
+			if (bucket.has(name)) :
+				return bucket[name];
+	var resolved : Dictionary = _resolve_instance_method(receiver, name, search_from, kind, on_class);
+	if (search_from == null) :
+		var start : Dictionary = receiver.get("class" if on_class else "instance_class", {});
+		if (start.has("unit")) :
+			var slot := Vector3i(start.unit, start.index, kind + int(on_class) * 8);
+			if (!_method_cache.has(slot)) :
+				_method_cache[slot] = {};
+			_method_cache[slot][name] = resolved;
+	return resolved;
+
+func _resolve_instance_method(receiver : Dictionary, name : String, search_from : Variant, kind : int, on_class : bool) -> Dictionary :
 	var descriptor : Dictionary = receiver.get("class" if on_class else "instance_class", {}) if search_from == null else search_from;
 	var implementation_name : String = name;
 	var last_dot : int = name.rfind(".");
@@ -663,15 +707,36 @@ func _init_script(key : Vector2i, trace_output : Callable, depth : int) -> Error
 	_script_states[key] = 2;
 	return OK;
 
+func _slot_type(object : Dictionary, name : String) -> String :
+	var descriptor : Dictionary = object.get("instance_class", {});
+	if (!descriptor.has("unit")) :
+		return "";
+	var key := Vector2i(descriptor.unit, descriptor.index);
+	if (!_slot_types.has(key)) :
+		var abc : Abc = _decoded[descriptor.unit];
+		var table : Dictionary = {};
+		for declaration : Dictionary in abc.instances[descriptor.index].traits :
+			if (declaration.kind != 0 && declaration.kind != 6) :
+				continue;
+			var type_name : String = abc.qualified_name(declaration.value);
+			table[abc.local_name(declaration.name)] = type_name;
+			table[abc.qualified_name(declaration.name)] = type_name;
+		_slot_types[key] = table;
+	return _slot_types[key].get(name, "");
+
 func _select_name(abc : Abc, index : int, scope : Array[Dictionary]) -> String :
 	var candidates : PackedStringArray = abc.lookup_names(index);
+	if (candidates.size() <= 1) :
+		# A single candidate cannot be disambiguated by the scope, so the
+		# lookup always resolves to it.
+		return candidates[0] if !candidates.is_empty() else "";
 	for name : String in candidates :
 		for owner : Dictionary in scope :
-			if (_properties(owner).has(name)) :
+			if (owner.get("properties", _empty_properties).has(name)) :
 				return name;
-		if (globals.has(name) || _declarations.has(name) || name in ROOT_CLASSES || name in GLOBAL_FUNCTIONS) :
+		if (globals.has(name) || _declarations.has(name) || _root_names.has(name) || _global_names.has(name)) :
 			return name;
-	return candidates[0] if !candidates.is_empty() else "";
+	return candidates[0];
 
 func render_commands() -> Array[Dictionary] :
 	return _resolve_render_commands(display.rectangles(_document));
@@ -1079,17 +1144,44 @@ func _draw_bitmap(bitmap : Dictionary, image : Image, args : Array) -> Error :
 		var inverse : Transform2D = transform.affine_inverse();
 		if (source == image) :
 			source = source.duplicate();
+		var source_width : int = source.get_width();
+		var source_height : int = source.get_height();
+		var source_data : PackedByteArray = source.get_data();
+		var target_data : PackedByteArray = image.get_data();
+		var target_width : int = image.get_width();
+		var target_height : int = image.get_height();
+		# Sampling through PackedByteArray avoids two engine calls per pixel.
+		var plain : bool = multiply == Color.WHITE && offset == Color(0, 0, 0, 0) && blend in ["normal", "layer"];
 		for y : int in range(visible.position.y, visible.end.y) :
+			var target_row : int = y * target_width;
 			for x : int in range(visible.position.x, visible.end.x) :
-				var p : Vector2 = inverse * Vector2(x + 0.5, y + 0.5);
-				if (!original.has_point(p)) :
+				var point : Vector2 = inverse * Vector2(x + 0.5, y + 0.5);
+				var sample_x : int = int(floorf(point.x));
+				var sample_y : int = int(floorf(point.y));
+				if (sample_x < 0 || sample_y < 0 || sample_x >= source_width || sample_y >= source_height) :
 					continue;
-				var front : Color = (source.get_pixelv(Vector2i(p)) * multiply + offset).clamp();
-				var back : Color = image.get_pixel(x, y);
-				var result : Color = _blend_pixel(back, front, blend);
-				if (!bitmap.transparent && result.a < 1.0) :
+				var sample : int = (sample_y * source_width + sample_x) * 4;
+				var target : int = (target_row + x) * 4;
+				if (plain && source_data[sample + 3] == 255 && bitmap.transparent) :
+					target_data[target] = source_data[sample];
+					target_data[target + 1] = source_data[sample + 1];
+					target_data[target + 2] = source_data[sample + 2];
+					target_data[target + 3] = 255;
+					continue;
+				var front := Color(source_data[sample] / 255.0, source_data[sample + 1] / 255.0,
+					source_data[sample + 2] / 255.0, source_data[sample + 3] / 255.0);
+				if (!plain) :
+					front = (front * multiply + offset).clamp();
+				var back := Color(target_data[target] / 255.0, target_data[target + 1] / 255.0,
+					target_data[target + 2] / 255.0, target_data[target + 3] / 255.0);
+				var result : Color = back.blend(front) if plain else _blend_pixel(back, front, blend);
+				if (!bitmap.transparent) :
 					result.a = 1.0;
-				image.set_pixel(x, y, result);
+				target_data[target] = roundi(result.r * 255.0);
+				target_data[target + 1] = roundi(result.g * 255.0);
+				target_data[target + 2] = roundi(result.b * 255.0);
+				target_data[target + 3] = roundi(result.a * 255.0);
+		image.set_data(target_width, target_height, false, Image.FORMAT_RGBA8, target_data);
 	bitmap.pixels_dirty = true;
 	display.revision += 1;
 	return OK;
@@ -1423,9 +1515,10 @@ func _describe_type(value : Variant) -> Variant :
 func _xml_member(object : Dictionary, name : Variant, attribute : bool) -> Variant :
 	if (attribute) :
 		var attributes : Dictionary = object.get("xml_attributes", {});
+		var matches : Array = [];
 		if (attributes.has(name)) :
-			return attributes[name];
-		return {"xml_list": []};
+			matches.append({"xml_node": true, "xml_text": attributes[name]});
+		return {"xml_list": matches};
 	if (object.has("xml_list")) :
 		if (name is int) :
 			return object.xml_list[name] if name >= 0 && name < object.xml_list.size() else UNDEFINED;
@@ -1512,16 +1605,21 @@ func _execute(unit : int, method : int, trace_output : Callable, receiver : Dict
 			locals[slot] = _abc_constant(abc, optional[index].index, optional[index].kind);
 	# getscopeobject indexes the local scope stack. The enclosing lexical scopes
 	# are searched separately from the entries pushed by this method.
-	while code.remaining() > 0 && !code.failed :
+	_diagnostic = "";
+	var code_size : int = body.code.size();
+	while code.pos < code_size && !code.failed :
 		var position : int = code.pos;
-		var opcode : int = code.u8();
-		_diagnostic = "";
+		var opcode : int = code.data[code.pos];
+		code.pos += 1;
 		_last_method = method;
 		_last_offset = position;
 		_last_opcode = opcode;
-		_budget -= 1;
-		if (_budget < 0) :
-			return ERR_TIMEOUT;
+		_step_count += 1;
+		if (_step_count >= 256) :
+			_step_count = 0;
+			_budget -= 256;
+			if (_budget < 0) :
+				return ERR_TIMEOUT;
 		match opcode :
 			0x02, 0x09 :
 				pass;
@@ -1854,6 +1952,9 @@ func _execute(unit : int, method : int, trace_output : Callable, receiver : Dict
 						if (!owner.is_empty()) :
 							if (name == "removeEventListener") :
 								_listeners(owner, event_type).erase(arguments_list[1]);
+								if (event_type in ["enterFrame", "exitFrame"] && owner.has("display_id")
+										&& _listeners(owner, event_type).is_empty()) :
+									_frame_targets.erase(owner.display_id);
 							else :
 								if (!owner.has("listeners")) :
 									owner.listeners = {};
@@ -1861,6 +1962,8 @@ func _execute(unit : int, method : int, trace_output : Callable, receiver : Dict
 									owner.listeners[event_type] = [];
 								if (!owner.listeners[event_type].has(arguments_list[1])) :
 									owner.listeners[event_type].append(arguments_list[1]);
+								if (event_type in ["enterFrame", "exitFrame"] && owner.has("display_id")) :
+									_frame_targets[owner.display_id] = true;
 							status = OK;
 					elif (target is Dictionary && name == "dispatchEvent" && arguments_list.size() == 1
 							&& arguments_list[0] is Dictionary && arguments_list[0].has("event_type")) :
@@ -2226,6 +2329,21 @@ func _execute(unit : int, method : int, trace_output : Callable, receiver : Dict
 							return ERR_INVALID_PARAMETER;
 						display.move(object, name, float(value));
 					else :
+						var slot_type : String = _slot_type(object, name);
+						if (value is Dictionary && slot_type in ["String", "int", "uint", "Number", "Boolean"]) :
+							var primitive : Dictionary = {};
+							var conversion : Error = _to_primitive(value, slot_type == "String", trace_output, depth + 1, primitive);
+							if (conversion != OK) :
+								return conversion;
+							value = primitive.value;
+						if (slot_type == "String" && !(value is String) && value != null) :
+							value = _string(value);
+						elif (slot_type == "int" || slot_type == "uint") :
+							value = _int32(_number(value));
+						elif (slot_type == "Number") :
+							value = _number(value);
+						elif (slot_type == "Boolean") :
+							value = _truthy(value);
 						var stored : Variant = _property_value(value);
 						if (value is Dictionary && !(stored is Dictionary)) :
 							diagnostic += " assignment '%s' (%s)" % [name, value.keys()];
@@ -2308,61 +2426,64 @@ func _execute(unit : int, method : int, trace_output : Callable, receiver : Dict
 							break;
 				var member : Variant = _properties(object).get(name, UNDEFINED);
 				member = _read_collection_value(member);
-				var kind : Variant = object.get("class", {}).get("builtin");
-				if (kind == "Math") :
-					member = {"E": exp(1.0), "LN2": log(2.0), "LN10": log(10.0), "LOG2E": 1.0 / log(2.0),
-						"LOG10E": 1.0 / log(10.0), "PI": PI, "SQRT1_2": sqrt(0.5), "SQRT2": sqrt(2.0)}.get(name, UNDEFINED);
-				elif (kind in ["Number", "int", "uint"]) :
-					if (kind == "Number") :
-						member = {"MAX_VALUE": 1.7976931348623157e308, "MIN_VALUE": 4.9406564584124654e-324,
-							"NaN": NAN, "POSITIVE_INFINITY": INF, "NEGATIVE_INFINITY": -INF}.get(name, UNDEFINED);
-					elif (name == "MAX_VALUE") :
-						member = 0x7fffffff if kind == "int" else 0xffffffff;
-					elif (name == "MIN_VALUE") :
-						member = -0x80000000 if kind == "int" else 0;
-				elif (kind == "flash.display.BitmapDataChannel") :
-					member = {"RED": 1, "GREEN": 2, "BLUE": 4, "ALPHA": 8}.get(name, UNDEFINED);
-				elif (kind == "flash.events.MouseEvent") :
-					member = {"CLICK": "click", "DOUBLE_CLICK": "doubleClick", "MOUSE_DOWN": "mouseDown",
-						"MOUSE_UP": "mouseUp", "MOUSE_MOVE": "mouseMove", "MOUSE_OVER": "mouseOver",
-						"MOUSE_OUT": "mouseOut", "MOUSE_WHEEL": "mouseWheel", "ROLL_OVER": "rollOver",
-						"ROLL_OUT": "rollOut"}.get(name, UNDEFINED);
-				elif (kind == "flash.events.Event") :
-					member = {"COMPLETE": "complete", "ENTER_FRAME": "enterFrame", "EXIT_FRAME": "exitFrame",
-						"ADDED": "added", "REMOVED": "removed", "ADDED_TO_STAGE": "addedToStage",
-						"REMOVED_FROM_STAGE": "removedFromStage", "RESIZE": "resize", "ACTIVATE": "activate",
-						"DEACTIVATE": "deactivate", "INIT": "init", "MOUSE_LEAVE": "mouseLeave"}.get(name, UNDEFINED);
-				elif (kind == "flash.events.KeyboardEvent" && name in ["KEY_DOWN", "KEY_UP"]) :
-					member = "keyDown" if name == "KEY_DOWN" else "keyUp";
-				elif (kind == "flash.events.IOErrorEvent" && name == "IO_ERROR") :
-					member = "ioError";
-				elif (kind == "flash.events.SecurityErrorEvent" && name == "SECURITY_ERROR") :
-					member = "securityError";
-				elif (kind == "flash.events.ProgressEvent" && name == "PROGRESS") :
-					member = "progress";
-				elif (kind == "flash.events.HTTPStatusEvent" && name == "HTTP_STATUS") :
-					member = "httpStatus";
-				elif (kind == "flash.display.StageScaleMode") :
-					member = {"NO_SCALE": "noScale", "SHOW_ALL": "showAll", "EXACT_FIT": "exactFit", "NO_BORDER": "noBorder"}.get(name, UNDEFINED);
-				elif (kind == "flash.text.TextFieldAutoSize" && name in ["CENTER", "LEFT", "RIGHT", "NONE"]) :
-					member = name.to_lower();
-				elif (kind == "flash.text.TextFieldType" && name in ["INPUT", "DYNAMIC"]) :
-					member = name.to_lower();
-				elif (kind == "flash.text.TextFormatAlign" && name in ["LEFT", "RIGHT", "CENTER", "JUSTIFY"]) :
-					member = name.to_lower();
-				elif (kind == "flash.display.StageQuality" && name in ["LOW", "MEDIUM", "HIGH", "BEST"]) :
-					member = name.to_lower();
-				elif (kind == "flash.ui.Keyboard") :
-					member = _keyboard_constant(name);
-				elif (kind == "flash.net.URLLoaderDataFormat" && name in ["TEXT", "BINARY", "VARIABLES"]) :
-					member = name.to_lower();
-				elif (kind == "flash.display.StageAlign") :
-					member = {"TOP": "T", "BOTTOM": "B", "LEFT": "L", "RIGHT": "R",
-						"TOP_LEFT": "TL", "TOP_RIGHT": "TR", "BOTTOM_LEFT": "BL", "BOTTOM_RIGHT": "BR"}.get(name, UNDEFINED);
-				elif (object.get("loader", false) && name == "contentLoaderInfo") :
-					member = {"loader_info_id": object.display_id};
-				elif (object.get("loader", false) && name == "content") :
-					member = display.node(object.loaded_id) if object.has("loaded_id") else null;
+				var class_info : Variant = object.get("class");
+				var kind : Variant = (class_info as Dictionary).get("builtin") if class_info is Dictionary else null;
+				if (kind != null) :
+					if (kind == "Math") :
+						member = {"E": exp(1.0), "LN2": log(2.0), "LN10": log(10.0), "LOG2E": 1.0 / log(2.0),
+							"LOG10E": 1.0 / log(10.0), "PI": PI, "SQRT1_2": sqrt(0.5), "SQRT2": sqrt(2.0)}.get(name, UNDEFINED);
+					elif (kind in ["Number", "int", "uint"]) :
+						if (kind == "Number") :
+							member = {"MAX_VALUE": 1.7976931348623157e308, "MIN_VALUE": 4.9406564584124654e-324,
+								"NaN": NAN, "POSITIVE_INFINITY": INF, "NEGATIVE_INFINITY": -INF}.get(name, UNDEFINED);
+						elif (name == "MAX_VALUE") :
+							member = 0x7fffffff if kind == "int" else 0xffffffff;
+						elif (name == "MIN_VALUE") :
+							member = -0x80000000 if kind == "int" else 0;
+					elif (kind == "flash.display.BitmapDataChannel") :
+						member = {"RED": 1, "GREEN": 2, "BLUE": 4, "ALPHA": 8}.get(name, UNDEFINED);
+					elif (kind == "flash.events.MouseEvent") :
+						member = {"CLICK": "click", "DOUBLE_CLICK": "doubleClick", "MOUSE_DOWN": "mouseDown",
+							"MOUSE_UP": "mouseUp", "MOUSE_MOVE": "mouseMove", "MOUSE_OVER": "mouseOver",
+							"MOUSE_OUT": "mouseOut", "MOUSE_WHEEL": "mouseWheel", "ROLL_OVER": "rollOver",
+							"ROLL_OUT": "rollOut"}.get(name, UNDEFINED);
+					elif (kind == "flash.events.Event") :
+						member = {"COMPLETE": "complete", "ENTER_FRAME": "enterFrame", "EXIT_FRAME": "exitFrame",
+							"ADDED": "added", "REMOVED": "removed", "ADDED_TO_STAGE": "addedToStage",
+							"REMOVED_FROM_STAGE": "removedFromStage", "RESIZE": "resize", "ACTIVATE": "activate",
+							"DEACTIVATE": "deactivate", "INIT": "init", "MOUSE_LEAVE": "mouseLeave"}.get(name, UNDEFINED);
+					elif (kind == "flash.events.KeyboardEvent" && name in ["KEY_DOWN", "KEY_UP"]) :
+						member = "keyDown" if name == "KEY_DOWN" else "keyUp";
+					elif (kind == "flash.events.IOErrorEvent" && name == "IO_ERROR") :
+						member = "ioError";
+					elif (kind == "flash.events.SecurityErrorEvent" && name == "SECURITY_ERROR") :
+						member = "securityError";
+					elif (kind == "flash.events.ProgressEvent" && name == "PROGRESS") :
+						member = "progress";
+					elif (kind == "flash.events.HTTPStatusEvent" && name == "HTTP_STATUS") :
+						member = "httpStatus";
+					elif (kind == "flash.display.StageScaleMode") :
+						member = {"NO_SCALE": "noScale", "SHOW_ALL": "showAll", "EXACT_FIT": "exactFit", "NO_BORDER": "noBorder"}.get(name, UNDEFINED);
+					elif (kind == "flash.text.TextFieldAutoSize" && name in ["CENTER", "LEFT", "RIGHT", "NONE"]) :
+						member = name.to_lower();
+					elif (kind == "flash.text.TextFieldType" && name in ["INPUT", "DYNAMIC"]) :
+						member = name.to_lower();
+					elif (kind == "flash.text.TextFormatAlign" && name in ["LEFT", "RIGHT", "CENTER", "JUSTIFY"]) :
+						member = name.to_lower();
+					elif (kind == "flash.display.StageQuality" && name in ["LOW", "MEDIUM", "HIGH", "BEST"]) :
+						member = name.to_lower();
+					elif (kind == "flash.ui.Keyboard") :
+						member = _keyboard_constant(name);
+					elif (kind == "flash.net.URLLoaderDataFormat" && name in ["TEXT", "BINARY", "VARIABLES"]) :
+						member = name.to_lower();
+					elif (kind == "flash.display.StageAlign") :
+						member = {"TOP": "T", "BOTTOM": "B", "LEFT": "L", "RIGHT": "R",
+							"TOP_LEFT": "TL", "TOP_RIGHT": "TR", "BOTTOM_LEFT": "BL", "BOTTOM_RIGHT": "BR"}.get(name, UNDEFINED);
+				if (object.get("loader", false)) :
+					if (name == "contentLoaderInfo") :
+						member = {"loader_info_id": object.display_id};
+					elif (name == "content") :
+						member = display.node(object.loaded_id) if object.has("loaded_id") else null;
 				if (object.get("bitmap_data", false)) :
 					var image : Image = object.get("image");
 					if (name == "width" && image != null) :
@@ -2577,10 +2698,13 @@ func _collection_key(value : Variant) -> Variant :
 	if (value is Dictionary) :
 		if (value.has("display_id")) :
 			return Vector2i(1, value.display_id);
-		if (value.has("xml_node") || value.has("xml_list")) :
-			return _string(value);
 		var id : int = _object_handle(value);
 		return Vector2i(2, id) if id >= 0 else null;
+	if (value is String && value.is_valid_int()) :
+		# avmplus only treats canonical unsigned 28 bit values as integer keys.
+		var index : int = value.to_int();
+		if (index >= 0 && index <= 0x0fffffff && str(index) == value) :
+			return index;
 	return value;
 
 func _collection_value(value : Variant) -> Variant :
@@ -2617,7 +2741,9 @@ func _properties(object : Dictionary) -> Dictionary :
 		return globals;
 	if (object.has("type") && !object.has("instance_class")) :
 		return object;
-	return object.get("properties", {});
+	if (object.has("properties")) :
+		return object.properties;
+	return {};
 
 func _property_value(value : Variant) -> Variant :
 	if (value is Dictionary && value.has("class")) :

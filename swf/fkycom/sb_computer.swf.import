@@ -1,0 +1,15 @@
+[remap]
+
+importer="ym.swf_player.plugin"
+importer_version=24
+type="Resource"
+uid="uid://dyq1rxmr6nly1"
+path="res://.godot/imported/sb_computer.swf-acc7803c0766d80f11111efda853606a.res"
+
+[deps]
+
+source_file="res://swf/fkycom/sb_computer.swf"
+dest_files=["res://.godot/imported/sb_computer.swf-acc7803c0766d80f11111efda853606a.res"]
+
+[params]
+

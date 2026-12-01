@@ -1,0 +1,15 @@
+[remap]
+
+importer="ym.swf_player.plugin"
+importer_version=24
+type="Resource"
+uid="uid://b2ym56pt5h1pc"
+path="res://.godot/imported/kick_your_ass.swf-516a3bff26c5c3729ed0cb24ed56a993.res"
+
+[deps]
+
+source_file="res://swf/kya/kick_your_ass.swf"
+dest_files=["res://.godot/imported/kick_your_ass.swf-516a3bff26c5c3729ed0cb24ed56a993.res"]
+
+[params]
+
