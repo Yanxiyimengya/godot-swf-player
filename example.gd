@@ -1,7 +1,7 @@
 extends Control;
 
 const SWF_DIRECTORY : String = "res://swf/";
-const DEFAULT_DEMO : String = "vector_graphics.swf";
+const DEFAULT_DEMO : String = "tween_animation.swf";
 const PREVIEW_MARGIN : float = 16.0;
 
 @onready var _preview : ColorRect = %Preview;
@@ -25,7 +25,8 @@ func _ready() -> void :
 	for entry : String in entries :
 		if (entry.get_extension().to_lower() == "swf") :
 			var index : int = _assets.item_count;
-			_assets.add_item(entry.get_basename().capitalize());
+			var label : String = entry.get_basename().capitalize();
+			_assets.add_item(label);
 			_assets.set_item_metadata(index, SWF_DIRECTORY + entry);
 			if (entry == DEFAULT_DEMO) :
 				initial_index = index;

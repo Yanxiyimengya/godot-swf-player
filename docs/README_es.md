@@ -25,7 +25,7 @@ GodotSwfPlayer importa archivos `.swf` como recursos `SwfFilm`. Añade un `SwfSp
 
 Abre este repositorio como un proyecto de Godot, abre [`example.tscn`](/example.tscn) y pulsa **F6** para ejecutar la escena. La barra inferior muestra los recursos importados de [`swf/`](/swf/). Selecciona un archivo para reproducirlo desde el primer fotograma. La vista previa se ajusta al tamaño de la ventana y ofrece controles para pausar y volver a reproducir.
 
-![Ocho demostraciones SWF en la escena de ejemplo de Godot](/docs/assets/demo_example.gif)
+![Seis demostraciones SWF en la escena de ejemplo de Godot](/docs/assets/demo_example.gif)
 
 ## API de reproducción
 

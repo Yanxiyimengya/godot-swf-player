@@ -25,7 +25,7 @@ GodotSwfPlayer imports `.swf` files as `SwfFilm` resources. Add a `SwfSprite2D` 
 
 Open this repository as a Godot project, open [`example.tscn`](/example.tscn), and press **F6** to run the scene. The bottom bar lists the imported assets in [`swf/`](/swf/). Select a file to play it from the first frame. The preview fits the window and provides pause and restart controls.
 
-![Eight SWF demos in the Godot example scene](/docs/assets/demo_example.gif)
+![Six SWF demos in the Godot example scene](/docs/assets/demo_example.gif)
 
 ## Playback API
 
