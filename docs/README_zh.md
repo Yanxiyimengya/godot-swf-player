@@ -25,7 +25,7 @@ GodotSwfPlayer 将 `.swf` 文件导入为 `SwfFilm` 资源。将 `SwfSprite2D` �
 
 在 Godot 中打开本仓库的项目，打开 [`example.tscn`](/example.tscn) 并按 **F6** 运行场景。底栏列出 [`swf/`](/swf/) 下已导入的素材，选择一个文件即可从第一帧播放。预览随窗口等比缩放，底栏提供暂停和重播。
 
-![rocket_landing.swf 在 Godot 示例场景中的播放预览](/docs/assets/rocket_landing.gif)
+![八个原创 SWF 示例在 Godot 示例场景中的播放预览](/docs/assets/demo_example.gif)
 
 ## 播放 API
 

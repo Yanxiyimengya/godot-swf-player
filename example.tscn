@@ -43,7 +43,6 @@ unique_name_in_owner = true
 script = ExtResource("2_sprite")
 interpolate_frames = true
 draw_stage_background = true
-effect_resolution = 4.0
 
 [node name="Status" type="Label" parent="Layout/Preview" unique_id=395784932]
 unique_name_in_owner = true
@@ -82,6 +81,12 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(64, 36)
 layout_mode = 2
 text = "Play"
+
+[node name="Interpolation" type="CheckButton" parent="Layout/Toolbar/Controls" unique_id=1825002434]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Interpolate"
 
 [node name="Restart" type="Button" parent="Layout/Toolbar/Controls" unique_id=708332861]
 unique_name_in_owner = true

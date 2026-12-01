@@ -1,0 +1,15 @@
+[remap]
+
+importer="ym.swf_player.plugin"
+importer_version=7
+type="Resource"
+uid="uid://cdwkkalg8t8fr"
+path="res://.godot/imported/tween_animation.swf-04df943ded46acdee59cb29a3b125a3e.res"
+
+[deps]
+
+source_file="res://swf/tween_animation.swf"
+dest_files=["res://.godot/imported/tween_animation.swf-04df943ded46acdee59cb29a3b125a3e.res"]
+
+[params]
+

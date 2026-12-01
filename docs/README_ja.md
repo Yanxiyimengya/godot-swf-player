@@ -25,7 +25,7 @@ GodotSwfPlayer は `.swf` ファイルを `SwfFilm` リソースとしてイン�
 
 このリポジトリを Godot プロジェクトとして開き、[`example.tscn`](/example.tscn) を開いて **F6** を押します。下部のバーには [`swf/`](/swf/) 内のインポート済み素材が表示されます。ファイルを選ぶと最初のフレームから再生します。プレビューはウィンドウに合わせて拡大縮小され、一時停止と再再生ができます。
 
-![Godot のサンプルシーンでの rocket_landing.swf の再生プレビュー](/docs/assets/rocket_landing.gif)
+![Godot のサンプルシーンで再生した 8 種類の SWF デモ](/docs/assets/demo_example.gif)
 
 ## 再生 API
 

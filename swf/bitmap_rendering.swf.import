@@ -1,0 +1,15 @@
+[remap]
+
+importer="ym.swf_player.plugin"
+importer_version=7
+type="Resource"
+uid="uid://dbfaubegtjktj"
+path="res://.godot/imported/bitmap_rendering.swf-407345605293ded9e617f37a53cc59c7.res"
+
+[deps]
+
+source_file="res://swf/bitmap_rendering.swf"
+dest_files=["res://.godot/imported/bitmap_rendering.swf-407345605293ded9e617f37a53cc59c7.res"]
+
+[params]
+

@@ -134,4 +134,3 @@ static func sample_track(clip : Animation, track : int, time : float, fallback :
 		return fallback if value == null else value;
 	var index : int = clip.track_find_key(track, time + 0.0000001, Animation.FIND_MODE_NEAREST);
 	return clip.track_get_key_value(track, index) if index >= 0 else fallback;
-

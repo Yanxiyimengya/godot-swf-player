@@ -1,6 +1,7 @@
 extends Control;
 
 const SWF_DIRECTORY : String = "res://swf/";
+const DEFAULT_DEMO : String = "vector_graphics.swf";
 const PREVIEW_MARGIN : float = 16.0;
 
 @onready var _preview : ColorRect = %Preview;
@@ -9,19 +10,25 @@ const PREVIEW_MARGIN : float = 16.0;
 @onready var _assets : OptionButton = %Assets;
 @onready var _playback : Button = %Playback;
 @onready var _restart : Button = %Restart;
+@onready var _interpolation : CheckButton = %Interpolation;
 
 func _ready() -> void :
 	_preview.resized.connect(_fit_stage);
 	_assets.item_selected.connect(_select_asset);
 	_playback.pressed.connect(_toggle_playback);
 	_restart.pressed.connect(_restart_playback);
+	_interpolation.toggled.connect(_set_interpolation);
 
 	var entries : PackedStringArray = ResourceLoader.list_directory(SWF_DIRECTORY);
 	entries.sort();
+	var initial_index : int = 0;
 	for entry : String in entries :
 		if (entry.get_extension().to_lower() == "swf") :
-			_assets.add_item(entry);
-			_assets.set_item_metadata(_assets.item_count - 1, SWF_DIRECTORY + entry);
+			var index : int = _assets.item_count;
+			_assets.add_item(entry.get_basename().capitalize());
+			_assets.set_item_metadata(index, SWF_DIRECTORY + entry);
+			if (entry == DEFAULT_DEMO) :
+				initial_index = index;
 
 	_assets.disabled = _assets.item_count == 0;
 	if (_assets.disabled) :
@@ -29,8 +36,8 @@ func _ready() -> void :
 		_update_controls();
 		return;
 
-	_assets.select(0);
-	_select_asset(0);
+	_assets.select(initial_index);
+	_select_asset(initial_index);
 
 func _select_asset(index : int) -> void :
 	var path : String = _assets.get_item_metadata(index);
@@ -63,7 +70,11 @@ func _restart_playback() -> void :
 	_sprite.restart();
 	_update_controls();
 
+func _set_interpolation(enabled : bool) -> void :
+	_sprite.interpolate_frames = enabled;
+
 func _update_controls() -> void :
 	_playback.disabled = _sprite.swf_film == null;
 	_restart.disabled = _playback.disabled;
+	_interpolation.disabled = _playback.disabled;
 	_playback.text = "Stop" if _sprite.playing else "Play";
