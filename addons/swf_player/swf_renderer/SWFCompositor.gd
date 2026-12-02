@@ -24,6 +24,7 @@ class DrawTarget :
 	var order : int = 0;
 	var materials : Array[ShaderMaterial] = [];
 	var material_cursor : int = 0;
+	var commands : Array = [];
 
 	func start() -> void :
 		cursor = 0;
@@ -44,17 +45,28 @@ class DrawTarget :
 			var created : RID = RenderingServer.canvas_item_create();
 			RenderingServer.canvas_item_set_parent(created, canvas);
 			items.append(created);
+			commands.append([]);
 		var item : RID = items[cursor];
 		cursor += 1;
-		RenderingServer.canvas_item_clear(item);
-		RenderingServer.canvas_item_set_copy_to_backbuffer(item, false, Rect2());
+
 		RenderingServer.canvas_item_set_draw_index(item, order);
 		RenderingServer.canvas_item_set_visible(item, true);
 		order += 1;
 		return item;
 
+	func prepare(item : RID, signature : Array) -> bool :
+		var index : int = cursor - 1;
+		if (commands[index] == signature) :
+			return false;
+		commands[index] = signature;
+		RenderingServer.canvas_item_clear(item);
+		RenderingServer.canvas_item_set_copy_to_backbuffer(item, false, Rect2());
+		return true;
+
 	func copy_backdrop(rect : Rect2) -> void :
 		var item : RID = next_item();
+		if (!prepare(item, ["backdrop", transform * rect])) :
+			return;
 		RenderingServer.canvas_item_set_transform(item, Transform2D.IDENTITY);
 		RenderingServer.canvas_item_set_material(item, RID());
 		RenderingServer.canvas_item_set_copy_to_backbuffer(item, true, transform * rect);
@@ -67,6 +79,7 @@ class DrawTarget :
 		for item : RID in items :
 			RenderingServer.free_rid(item);
 		items.clear();
+		commands.clear();
 		materials.clear();
 		if (is_instance_valid(viewport)) :
 			viewport.queue_free();
@@ -231,6 +244,8 @@ func draw_background(target : DrawTarget, rect : Rect2, color : Color) -> void :
 	if (color.a <= 0.0 || ! rect.has_area()) :
 		return;
 	var item : RID = target.next_item();
+	if (!target.prepare(item, ["background", rect, color, target.transform])) :
+		return;
 	RenderingServer.canvas_item_set_material(item, RID());
 	RenderingServer.canvas_item_set_transform(item, target.transform);
 	RenderingServer.canvas_item_add_rect(item, rect, color);
@@ -280,9 +295,10 @@ func flush_batch(target : DrawTarget, batch : PrimitiveBatch) -> void :
 	else :
 		var mesh : ArrayMesh = assets.batch_mesh(batch.parts);
 		var item : RID = target.next_item();
-		RenderingServer.canvas_item_set_transform(item, target.transform);
-		RenderingServer.canvas_item_set_material(item, batch.material.get_rid());
-		RenderingServer.canvas_item_add_mesh(item, mesh.get_rid());
+		if (target.prepare(item, ["mesh", mesh.get_rid(), batch.material.get_rid(), target.transform])) :
+			RenderingServer.canvas_item_set_transform(item, target.transform);
+			RenderingServer.canvas_item_set_material(item, batch.material.get_rid());
+			RenderingServer.canvas_item_add_mesh(item, mesh.get_rid());
 		frame_refs.append(mesh);
 		frame_refs.append(batch.material);
 	batch.parts.clear();
@@ -297,6 +313,8 @@ func draw_primitives(target : DrawTarget, entry : Dictionary) -> void :
 		frame_refs.append(material);
 		frame_refs.append(mesh);
 		var item : RID = target.next_item();
+		if (!target.prepare(item, ["mesh", mesh.get_rid(), material.get_rid(), matrix])) :
+			continue;
 		RenderingServer.canvas_item_set_transform(item, matrix);
 		RenderingServer.canvas_item_set_material(item, material.get_rid());
 		RenderingServer.canvas_item_add_mesh(item, mesh.get_rid());
@@ -343,6 +361,8 @@ func draw_texture(target : DrawTarget, source : DrawTarget, material : ShaderMat
 	var texture : ViewportTexture = source.viewport.get_texture();
 	frame_refs.append(texture);
 	var item : RID = target.next_item();
+	if (!target.prepare(item, ["texture", texture.get_rid(), source.bounds, region, clip_uv, target.transform, material.get_rid()])) :
+		return;
 	RenderingServer.canvas_item_set_transform(item, target.transform);
 	RenderingServer.canvas_item_set_material(item, material.get_rid());
 	var filter : RenderingServer.CanvasItemTextureFilter = (RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_DEFAULT if target == root
