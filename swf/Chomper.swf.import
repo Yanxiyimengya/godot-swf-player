@@ -1,0 +1,15 @@
+[remap]
+
+importer="ym.swf_player.plugin"
+importer_version=8
+type="Resource"
+uid="uid://cfyo2uqo8c7vk"
+path="res://.godot/imported/Chomper.swf-bb5e8c31b4f5aeee90f960a3f91e7c9d.res"
+
+[deps]
+
+source_file="res://swf/Chomper.swf"
+dest_files=["res://.godot/imported/Chomper.swf-bb5e8c31b4f5aeee90f960a3f91e7c9d.res"]
+
+[params]
+

@@ -1,5 +1,5 @@
 @tool
-@icon("./icons/flash.svg")
+@icon("icons/flash.svg")
 class_name SwfFilm extends Resource;
 
 @export var version : int = 0;

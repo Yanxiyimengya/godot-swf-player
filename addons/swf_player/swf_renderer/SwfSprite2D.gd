@@ -7,7 +7,7 @@ signal animation_finished;
 
 const Timeline = preload("../swf_phaser/SwfTimeline.gd");
 const Assets = preload("SwfAssets.gd");
-const SwfCompositor = preload("SWFCompositor.gd");
+const SwfCompositor = preload("SwfCompositor.gd");
 const AudioPlayback = preload("SwfAudioPlayback.gd");
 const SpriteTexture = preload("SwfSpriteTexture.gd");
 const ZERO_COLOR : Color = Color(0, 0, 0, 0);
