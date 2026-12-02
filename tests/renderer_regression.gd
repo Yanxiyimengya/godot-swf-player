@@ -156,4 +156,3 @@ func check_players(film: SwfFilm) -> void:
 	first.free()
 	second.free()
 	await process_frame
-
