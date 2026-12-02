@@ -10,6 +10,7 @@ uniform vec2 fill_x = vec2(1.0, 0.0);
 uniform vec2 fill_y = vec2(0.0, 1.0);
 uniform vec2 fill_origin = vec2(0.0);
 uniform vec2 bitmap_size = vec2(1.0);
+uniform vec4 bitmap_region = vec4(0.0, 0.0, 1.0, 1.0);
 uniform sampler2D bitmap_smooth : filter_linear, repeat_disable;
 uniform sampler2D bitmap_smooth_repeat : filter_linear, repeat_enable;
 uniform sampler2D bitmap_sharp : filter_nearest, repeat_disable;
@@ -82,6 +83,9 @@ void fragment() {
 		result = sample_gradient(focal_ratio(local));
 	} else if (fill_type >= 64) {
 		vec2 uv = local / bitmap_size;
+		if (bitmap_region != vec4(0.0, 0.0, 1.0, 1.0)) {
+			uv = bitmap_region.xy + clamp(uv, vec2(0.0), vec2(1.0)) * bitmap_region.zw;
+		}
 		if (fill_type == 64) {
 			result = texture(bitmap_smooth_repeat, uv);
 		} else if (fill_type == 65) {

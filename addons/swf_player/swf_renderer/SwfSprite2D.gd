@@ -99,6 +99,7 @@ var _time : float = 0.0;
 var _tick : int = -1;
 var _dirty : bool = false;
 var _assets : Assets;
+var _uses_device_strokes : bool = false;
 var _compositor : SwfCompositor;
 var _layouts : Dictionary = {};
 var _samples : Dictionary = {};
@@ -304,6 +305,8 @@ func _sync_processing() -> void :
 	set_process(swf_film != null || _audio != null);
 
 func _film_changed() -> void :
+	if (_assets != null && _assets.film == swf_film) :
+		_assets.clear_caches();
 	var library : AnimationLibrary = get_animation_library();
 	if (library != _observed_library) :
 		if (_observed_library != null) :
@@ -319,6 +322,8 @@ func _clip_changed(_name : StringName) -> void :
 	_library_changed();
 
 func _library_changed() -> void :
+	if (_assets != null) :
+		_assets.clear_caches();
 	_layouts.clear();
 	_samples.clear();
 	notify_property_list_changed();
@@ -336,6 +341,7 @@ func _rebind() -> void :
 				uses_device_strokes = true;
 				break;
 	set_notify_transform(uses_device_strokes);
+	_uses_device_strokes = uses_device_strokes;
 	_sync_texture();
 	notify_property_list_changed();
 	_sync_processing();
@@ -408,7 +414,8 @@ func _visit_sounds(clip : Animation, tick : int, path : String, active : Diction
 		var key : int = clip.track_find_key(track, frame / _rate(), Animation.FIND_MODE_APPROX);
 		if (key >= 0 && clip.method_track_get_name(track, key) == &"_play_swf_sounds") :
 			_play_swf_sounds(clip.method_track_get_params(track, key)[0], path);
-	var states : Dictionary = Timeline.sample(clip, _layout(clip), frame / _rate());
+	var states : Dictionary = (_assets.sample(clip, _layout(clip), frame, _rate()) if _assets != null && !interpolate_frames
+		else Timeline.sample(clip, _layout(clip), frame / _rate()));
 	for depth : int in states :
 		var placement : Dictionary = states[depth];
 		var nested : Animation = _get_clip(placement.character);
@@ -436,7 +443,7 @@ func _rebuild() -> void :
 	if (! is_inside_tree() || ! is_visible_in_tree() || swf_film == null) :
 		return;
 	if (_compositor == null) :
-		_assets = Assets.new(swf_film);
+		_assets = Assets.acquire(swf_film);
 		_compositor = SwfCompositor.new(self, _assets);
 	var viewport_matrix : Transform2D = _viewport_matrix();
 	_compositor.pixel_scale = _offscreen_pixel_scale(viewport_matrix);
@@ -458,14 +465,23 @@ func _rebuild() -> void :
 	_samples.clear();
 	var entries : Array;
 	var clip : Animation = _clip();
-	if (clip != null) :
+	var tick : int = floori(_time * _rate() + 0.000001);
+	# Collection is independent of player placement except device-space strokes.
+	# Absolute tick preserves continuous nested clip timing; fractions preserve interpolation.
+	var entry_key : Array = [character_id, current_frame, tick, _time if interpolate_frames else 0.0,
+		_screen_matrix if _uses_device_strokes else Transform2D.IDENTITY];
+	var cached : Variant = _assets.cached_entries(entry_key);
+	if (cached is Array) :
+		entries = cached;
+	elif (clip != null) :
 		var frame : int = current_frame - 1;
-		var tick : int = floori(_time * _rate() + 0.000001);
 		entries = _collect_timeline(clip, frame, tick, Transform2D.IDENTITY, Color.WHITE, ZERO_COLOR, false, 0);
 	else :
 		var state : Dictionary = Timeline.DEFAULT.duplicate();
 		state.character = character_id;
 		entries = _collect_object(state, 0, Transform2D.IDENTITY, Color.WHITE, ZERO_COLOR, false, 0);
+	if (!(cached is Array)) :
+		_assets.cache_entries(entry_key, entries);
 	_compositor.render(entries, stage, clip_to_stage, background, display_transform, should_crop, crop, _clip_uv, region);
 
 func _viewport_matrix() -> Transform2D :

@@ -9,6 +9,11 @@ const MAX_TEXTURE_SIDE : int = 4096;
 const TARGET_SIZE_STEP : int = 16;
 const TARGET_SHRINK_MARGIN : float = 4.0;
 
+class PrimitiveBatch :
+	var material : ShaderMaterial;
+	var parts : Array = [];
+	var vertex_count : int = 0;
+
 class DrawTarget :
 	var viewport : SubViewport;
 	var canvas : RID;
@@ -17,27 +22,51 @@ class DrawTarget :
 	var items : Array[RID] = [];
 	var cursor : int = 0;
 	var order : int = 0;
+	var materials : Array[ShaderMaterial] = [];
+	var material_cursor : int = 0;
+	var commands : Array = [];
 
 	func start() -> void :
 		cursor = 0;
 		order = 0;
+		material_cursor = 0;
+
+	func next_material(shader : Shader) -> ShaderMaterial :
+		if (material_cursor == materials.size()) :
+			materials.append(ShaderMaterial.new());
+		var material : ShaderMaterial = materials[material_cursor];
+		material_cursor += 1;
+		if (material.shader != shader) :
+			material.shader = shader;
+		return material;
 
 	func next_item() -> RID :
 		if (cursor == items.size()) :
 			var created : RID = RenderingServer.canvas_item_create();
 			RenderingServer.canvas_item_set_parent(created, canvas);
 			items.append(created);
+			commands.append([]);
 		var item : RID = items[cursor];
 		cursor += 1;
-		RenderingServer.canvas_item_clear(item);
-		RenderingServer.canvas_item_set_copy_to_backbuffer(item, false, Rect2());
+
 		RenderingServer.canvas_item_set_draw_index(item, order);
 		RenderingServer.canvas_item_set_visible(item, true);
 		order += 1;
 		return item;
 
+	func prepare(item : RID, signature : Array) -> bool :
+		var index : int = cursor - 1;
+		if (commands[index] == signature) :
+			return false;
+		commands[index] = signature;
+		RenderingServer.canvas_item_clear(item);
+		RenderingServer.canvas_item_set_copy_to_backbuffer(item, false, Rect2());
+		return true;
+
 	func copy_backdrop(rect : Rect2) -> void :
 		var item : RID = next_item();
+		if (!prepare(item, ["backdrop", transform * rect])) :
+			return;
 		RenderingServer.canvas_item_set_transform(item, Transform2D.IDENTITY);
 		RenderingServer.canvas_item_set_material(item, RID());
 		RenderingServer.canvas_item_set_copy_to_backbuffer(item, true, transform * rect);
@@ -50,10 +79,13 @@ class DrawTarget :
 		for item : RID in items :
 			RenderingServer.free_rid(item);
 		items.clear();
+		commands.clear();
+		materials.clear();
 		if (is_instance_valid(viewport)) :
 			viewport.queue_free();
 
 var assets : Assets;
+var batching_enabled : bool = true;
 var owner : Node2D;
 var pixel_scale : Vector2 = Vector2.ONE;
 var root : DrawTarget = DrawTarget.new();
@@ -212,18 +244,66 @@ func draw_background(target : DrawTarget, rect : Rect2, color : Color) -> void :
 	if (color.a <= 0.0 || ! rect.has_area()) :
 		return;
 	var item : RID = target.next_item();
+	if (!target.prepare(item, ["background", rect, color, target.transform])) :
+		return;
 	RenderingServer.canvas_item_set_material(item, RID());
 	RenderingServer.canvas_item_set_transform(item, target.transform);
 	RenderingServer.canvas_item_add_rect(item, rect, color);
 
 func draw_entries(target : DrawTarget, entries : Array) -> void :
+	if (!batching_enabled) :
+		for entry : Dictionary in entries :
+			if (!entry.bounds.has_area()) :
+				continue;
+			if (entry.has("primitives")) :
+				draw_primitives(target, entry);
+			else :
+				draw_group(target, entry);
+		return;
+	var batch := PrimitiveBatch.new();
 	for entry : Dictionary in entries :
-		if (! entry.bounds.has_area()) :
+		if (!entry.bounds.has_area()) :
 			continue;
-		if (entry.has("primitives")) :
-			draw_primitives(target, entry);
-		else :
+		if (!entry.has("primitives")) :
+			flush_batch(target, batch);
 			draw_group(target, entry);
+			continue;
+		for primitive : Dictionary in entry.primitives :
+			var type : int = primitive.fill.type;
+			var bitmap : Texture2D = assets.film.images.get(primitive.fill.get("bitmap", -1));
+			var eligible : bool = primitive.vertices.size() <= 8192 && (entry.mask_only || type == 0 || (type >= 64 && bitmap != null && absf(primitive.fill.matrix.determinant()) > 0.00000001));
+			var single : Dictionary = entry.duplicate();
+			single.primitives = [primitive];
+			if (!eligible) :
+				flush_batch(target, batch);
+				draw_primitives(target, single);
+				continue;
+			var material : ShaderMaterial = (assets.bitmap_material(primitive, entry.multiply, entry.add)
+				if type >= 64 && !entry.mask_only else assets.material(primitive, entry.multiply, entry.add, entry.mask_only));
+			if (batch.material != material || batch.parts.size() >= 64 || batch.vertex_count + primitive.vertices.size() > 8192) :
+				flush_batch(target, batch);
+			batch.material = material;
+			batch.parts.append(single);
+			batch.vertex_count += primitive.vertices.size();
+	flush_batch(target, batch);
+
+func flush_batch(target : DrawTarget, batch : PrimitiveBatch) -> void :
+	if (batch.parts.is_empty()) :
+		return;
+	if (batch.parts.size() == 1) :
+		draw_primitives(target, batch.parts[0]);
+	else :
+		var mesh : ArrayMesh = assets.batch_mesh(batch.parts);
+		var item : RID = target.next_item();
+		if (target.prepare(item, ["mesh", mesh.get_rid(), batch.material.get_rid(), target.transform])) :
+			RenderingServer.canvas_item_set_transform(item, target.transform);
+			RenderingServer.canvas_item_set_material(item, batch.material.get_rid());
+			RenderingServer.canvas_item_add_mesh(item, mesh.get_rid());
+		frame_refs.append(mesh);
+		frame_refs.append(batch.material);
+	batch.parts.clear();
+	batch.vertex_count = 0;
+	batch.material = null;
 
 func draw_primitives(target : DrawTarget, entry : Dictionary) -> void :
 	var matrix : Transform2D = target.transform * entry.matrix;
@@ -233,6 +313,8 @@ func draw_primitives(target : DrawTarget, entry : Dictionary) -> void :
 		frame_refs.append(material);
 		frame_refs.append(mesh);
 		var item : RID = target.next_item();
+		if (!target.prepare(item, ["mesh", mesh.get_rid(), material.get_rid(), matrix])) :
+			continue;
 		RenderingServer.canvas_item_set_transform(item, matrix);
 		RenderingServer.canvas_item_set_material(item, material.get_rid());
 		RenderingServer.canvas_item_add_mesh(item, mesh.get_rid());
@@ -255,8 +337,7 @@ func draw_group(target : DrawTarget, entry : Dictionary) -> void :
 		draw_entries(stencil, [mask]);
 		complete(stencil);
 		var masked : DrawTarget = acquire(bounds);
-		var material : ShaderMaterial = ShaderMaterial.new();
-		material.shader = CompositeShader;
+		var material : ShaderMaterial = masked.next_material(CompositeShader);
 		material.set_shader_parameter("use_mask", true);
 		material.set_shader_parameter("mask_texture", stencil.viewport.get_texture());
 		draw_texture(masked, source, material);
@@ -280,6 +361,8 @@ func draw_texture(target : DrawTarget, source : DrawTarget, material : ShaderMat
 	var texture : ViewportTexture = source.viewport.get_texture();
 	frame_refs.append(texture);
 	var item : RID = target.next_item();
+	if (!target.prepare(item, ["texture", texture.get_rid(), source.bounds, region, clip_uv, target.transform, material.get_rid()])) :
+		return;
 	RenderingServer.canvas_item_set_transform(item, target.transform);
 	RenderingServer.canvas_item_set_material(item, material.get_rid());
 	var filter : RenderingServer.CanvasItemTextureFilter = (RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_DEFAULT if target == root
@@ -333,12 +416,11 @@ func blur_pass(input : DrawTarget, radius : Vector2) -> DrawTarget :
 	return filter_pass(input, 1, {"blur_step": radius / input.bounds.size / count, "taps": count});
 
 func filter_pass(input : DrawTarget, type : int, parameters : Dictionary) -> DrawTarget :
-	var material : ShaderMaterial = ShaderMaterial.new();
-	material.shader = FilterShader;
+	var output : DrawTarget = acquire(input.bounds);
+	var material : ShaderMaterial = output.next_material(FilterShader);
 	material.set_shader_parameter("effect", type);
 	for parameter : String in parameters :
 		material.set_shader_parameter(parameter, parameters[parameter]);
-	var output : DrawTarget = acquire(input.bounds);
 	draw_texture(output, input, material);
 	complete(output);
 	return output;
