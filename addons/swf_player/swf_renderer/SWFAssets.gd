@@ -90,7 +90,8 @@ func append_primitive(out : Array, vertices : PackedVector2Array, fill : Diction
 		"fill": interpolate_fill(fill, ratio)});
 
 func material(primitive : Dictionary, mult : Color, add : Color, mask : bool) -> ShaderMaterial :
-	var key : Array = [primitive.mesh.get_instance_id(), mult, add, mask];
+	# A mesh ID unnecessarily splits materials with identical immutable fills.
+	var key : Array = [mask] if mask else [primitive.fill, mult, add];
 	if (materials.has(key)) :
 		return touch(materials, key);
 	var mat : ShaderMaterial = ShaderMaterial.new();

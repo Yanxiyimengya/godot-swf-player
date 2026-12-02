@@ -17,10 +17,22 @@ class DrawTarget :
 	var items : Array[RID] = [];
 	var cursor : int = 0;
 	var order : int = 0;
+	var materials : Array[ShaderMaterial] = [];
+	var material_cursor : int = 0;
 
 	func start() -> void :
 		cursor = 0;
 		order = 0;
+		material_cursor = 0;
+
+	func next_material(shader : Shader) -> ShaderMaterial :
+		if (material_cursor == materials.size()) :
+			materials.append(ShaderMaterial.new());
+		var material : ShaderMaterial = materials[material_cursor];
+		material_cursor += 1;
+		if (material.shader != shader) :
+			material.shader = shader;
+		return material;
 
 	func next_item() -> RID :
 		if (cursor == items.size()) :
@@ -50,6 +62,7 @@ class DrawTarget :
 		for item : RID in items :
 			RenderingServer.free_rid(item);
 		items.clear();
+		materials.clear();
 		if (is_instance_valid(viewport)) :
 			viewport.queue_free();
 
@@ -255,8 +268,7 @@ func draw_group(target : DrawTarget, entry : Dictionary) -> void :
 		draw_entries(stencil, [mask]);
 		complete(stencil);
 		var masked : DrawTarget = acquire(bounds);
-		var material : ShaderMaterial = ShaderMaterial.new();
-		material.shader = CompositeShader;
+		var material : ShaderMaterial = masked.next_material(CompositeShader);
 		material.set_shader_parameter("use_mask", true);
 		material.set_shader_parameter("mask_texture", stencil.viewport.get_texture());
 		draw_texture(masked, source, material);
@@ -333,12 +345,11 @@ func blur_pass(input : DrawTarget, radius : Vector2) -> DrawTarget :
 	return filter_pass(input, 1, {"blur_step": radius / input.bounds.size / count, "taps": count});
 
 func filter_pass(input : DrawTarget, type : int, parameters : Dictionary) -> DrawTarget :
-	var material : ShaderMaterial = ShaderMaterial.new();
-	material.shader = FilterShader;
+	var output : DrawTarget = acquire(input.bounds);
+	var material : ShaderMaterial = output.next_material(FilterShader);
 	material.set_shader_parameter("effect", type);
 	for parameter : String in parameters :
 		material.set_shader_parameter(parameter, parameters[parameter]);
-	var output : DrawTarget = acquire(input.bounds);
 	draw_texture(output, input, material);
 	complete(output);
 	return output;
