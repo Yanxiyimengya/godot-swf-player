@@ -1,6 +1,8 @@
 @tool
 extends EditorImportPlugin;
 
+const BitmapAtlas = preload("swf_phaser/SwfBitmapAtlas.gd");
+
 func _get_importer_name() -> String :
 	return "ym.swf_player.plugin";
 
@@ -17,7 +19,7 @@ func _get_resource_type() -> String :
 	return "Resource";
 
 func _get_format_version() -> int :
-	return 7;
+	return 8;
 
 func _get_preset_count() -> int :
 	return 1;
@@ -51,4 +53,5 @@ func _import(source_file : String, save_path : String, _options : Dictionary,
 		return result;
 	if (! result.unsupported_tags.is_empty()) :
 		push_warning("%s: SWF tags without complete support %s" % [source_file, result.unsupported_tags]);
+	BitmapAtlas.pack(result);
 	return ResourceSaver.save(result, save_path + "." + _get_save_extension(), ResourceSaver.FLAG_COMPRESS);

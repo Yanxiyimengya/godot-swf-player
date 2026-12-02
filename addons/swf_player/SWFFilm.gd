@@ -9,7 +9,7 @@ class_name SwfFilm extends Resource;
 @export var total_frame : int = 1;
 @export var background_color : Color = Color.WHITE;
 @export var animation_library : AnimationLibrary;
-@export var images : Dictionary[int, ImageTexture] = {};
+@export var images : Dictionary[int, Texture2D] = {};
 @export var shapes : Dictionary[int, Dictionary] = {};
 @export var symbols : Dictionary[String, int] = {};
 @export var static_symbols : Dictionary[int, Array] = {};
