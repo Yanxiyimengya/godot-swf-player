@@ -7,6 +7,22 @@ const GRADIENT_RANGE : float = 819.2;
 const MORPH_CACHE_LIMIT : int = 128;
 const MATERIAL_CACHE_LIMIT : int = 768;
 
+# Weak entries do not keep a film, its meshes or textures alive after playback.
+static var _shared : Dictionary = {};
+
+static func acquire(movie : SwfFilm) -> RefCounted :
+	var id : int = movie.get_instance_id();
+	if (_shared.has(id)) :
+		var existing : RefCounted = _shared[id].get_ref();
+		if (existing != null) :
+			return existing;
+	for key : int in _shared.keys() :
+		if (_shared[key].get_ref() == null) :
+			_shared.erase(key);
+	var result := new(movie);
+	_shared[id] = weakref(result);
+	return result;
+
 var film : SwfFilm;
 var static_meshes : Dictionary = {};
 var morph_meshes : Dictionary = {};
@@ -14,6 +30,11 @@ var materials : Dictionary = {};
 
 func _init(movie : SwfFilm) -> void :
 	film = movie;
+
+func clear_caches() -> void :
+	static_meshes.clear();
+	morph_meshes.clear();
+	materials.clear();
 
 func primitives(character : int, ratio : int, screen_matrix : Transform2D) -> Array :
 	if (film.shapes.has(character)) :

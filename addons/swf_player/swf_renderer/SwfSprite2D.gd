@@ -319,6 +319,8 @@ func _clip_changed(_name : StringName) -> void :
 	_library_changed();
 
 func _library_changed() -> void :
+	if (_assets != null) :
+		_assets.clear_caches();
 	_layouts.clear();
 	_samples.clear();
 	notify_property_list_changed();
@@ -436,7 +438,7 @@ func _rebuild() -> void :
 	if (! is_inside_tree() || ! is_visible_in_tree() || swf_film == null) :
 		return;
 	if (_compositor == null) :
-		_assets = Assets.new(swf_film);
+		_assets = Assets.acquire(swf_film);
 		_compositor = SwfCompositor.new(self, _assets);
 	var viewport_matrix : Transform2D = _viewport_matrix();
 	_compositor.pixel_scale = _offscreen_pixel_scale(viewport_matrix);
