@@ -9,6 +9,11 @@ const MAX_TEXTURE_SIDE : int = 4096;
 const TARGET_SIZE_STEP : int = 16;
 const TARGET_SHRINK_MARGIN : float = 4.0;
 
+class PrimitiveBatch :
+	var material : ShaderMaterial;
+	var parts : Array = [];
+	var vertex_count : int = 0;
+
 class DrawTarget :
 	var viewport : SubViewport;
 	var canvas : RID;
@@ -67,6 +72,7 @@ class DrawTarget :
 			viewport.queue_free();
 
 var assets : Assets;
+var batching_enabled : bool = true;
 var owner : Node2D;
 var pixel_scale : Vector2 = Vector2.ONE;
 var root : DrawTarget = DrawTarget.new();
@@ -230,13 +236,58 @@ func draw_background(target : DrawTarget, rect : Rect2, color : Color) -> void :
 	RenderingServer.canvas_item_add_rect(item, rect, color);
 
 func draw_entries(target : DrawTarget, entries : Array) -> void :
+	if (!batching_enabled) :
+		for entry : Dictionary in entries :
+			if (!entry.bounds.has_area()) :
+				continue;
+			if (entry.has("primitives")) :
+				draw_primitives(target, entry);
+			else :
+				draw_group(target, entry);
+		return;
+	var batch := PrimitiveBatch.new();
 	for entry : Dictionary in entries :
-		if (! entry.bounds.has_area()) :
+		if (!entry.bounds.has_area()) :
 			continue;
-		if (entry.has("primitives")) :
-			draw_primitives(target, entry);
-		else :
+		if (!entry.has("primitives")) :
+			flush_batch(target, batch);
 			draw_group(target, entry);
+			continue;
+		for primitive : Dictionary in entry.primitives :
+			var type : int = primitive.fill.type;
+			var bitmap : Texture2D = assets.film.images.get(primitive.fill.get("bitmap", -1));
+			var eligible : bool = primitive.vertices.size() <= 8192 && (entry.mask_only || type == 0 || (type >= 64 && bitmap != null && absf(primitive.fill.matrix.determinant()) > 0.00000001));
+			var single : Dictionary = entry.duplicate();
+			single.primitives = [primitive];
+			if (!eligible) :
+				flush_batch(target, batch);
+				draw_primitives(target, single);
+				continue;
+			var material : ShaderMaterial = (assets.bitmap_material(primitive, entry.multiply, entry.add)
+				if type >= 64 && !entry.mask_only else assets.material(primitive, entry.multiply, entry.add, entry.mask_only));
+			if (batch.material != material || batch.parts.size() >= 64 || batch.vertex_count + primitive.vertices.size() > 8192) :
+				flush_batch(target, batch);
+			batch.material = material;
+			batch.parts.append(single);
+			batch.vertex_count += primitive.vertices.size();
+	flush_batch(target, batch);
+
+func flush_batch(target : DrawTarget, batch : PrimitiveBatch) -> void :
+	if (batch.parts.is_empty()) :
+		return;
+	if (batch.parts.size() == 1) :
+		draw_primitives(target, batch.parts[0]);
+	else :
+		var mesh : ArrayMesh = assets.batch_mesh(batch.parts);
+		var item : RID = target.next_item();
+		RenderingServer.canvas_item_set_transform(item, target.transform);
+		RenderingServer.canvas_item_set_material(item, batch.material.get_rid());
+		RenderingServer.canvas_item_add_mesh(item, mesh.get_rid());
+		frame_refs.append(mesh);
+		frame_refs.append(batch.material);
+	batch.parts.clear();
+	batch.vertex_count = 0;
+	batch.material = null;
 
 func draw_primitives(target : DrawTarget, entry : Dictionary) -> void :
 	var matrix : Transform2D = target.transform * entry.matrix;

@@ -2,7 +2,9 @@
 extends RefCounted;
 
 const Geometry = preload("SwfGeometry.gd");
+const Timeline = preload("../swf_phaser/SwfTimeline.gd");
 const FillShader : Shader = preload("shaders/SwfFill.gdshader");
+const BatchShader : Shader = preload("shaders/SwfBatch.gdshader");
 const GRADIENT_RANGE : float = 819.2;
 const MORPH_CACHE_LIMIT : int = 128;
 const MATERIAL_CACHE_LIMIT : int = 768;
@@ -27,6 +29,12 @@ var film : SwfFilm;
 var static_meshes : Dictionary = {};
 var morph_meshes : Dictionary = {};
 var materials : Dictionary = {};
+var batch_materials : Dictionary = {};
+var combined_meshes : Dictionary = {};
+var _sample_frame : int = -1;
+var _timeline_samples : Dictionary = {};
+var _entry_frame : int = -1;
+var _render_entries : Dictionary = {};
 
 func _init(movie : SwfFilm) -> void :
 	film = movie;
@@ -35,6 +43,94 @@ func clear_caches() -> void :
 	static_meshes.clear();
 	morph_meshes.clear();
 	materials.clear();
+	batch_materials.clear();
+	combined_meshes.clear();
+	_timeline_samples.clear();
+	_render_entries.clear();
+
+func cached_entries(key : Array) -> Variant :
+	var host_frame : int = Engine.get_process_frames();
+	if (_entry_frame != host_frame) :
+		_entry_frame = host_frame;
+		_render_entries.clear();
+	return _render_entries.get(key);
+
+func cache_entries(key : Array, entries : Array) -> void :
+	if (_render_entries.size() < 128) :
+		_render_entries[key] = entries;
+
+func sample(clip : Animation, layout : Dictionary, frame : int, rate : float) -> Dictionary :
+	# Only share read-only, non-interpolated samples within one host frame.
+	var host_frame : int = Engine.get_process_frames();
+	if (_sample_frame != host_frame) :
+		_sample_frame = host_frame;
+		_timeline_samples.clear();
+	var key : Array = [clip, frame, rate];
+	if (!_timeline_samples.has(key)) :
+		var states : Dictionary = Timeline.sample(clip, layout, frame / rate);
+		for state : Dictionary in states.values() :
+			state.make_read_only();
+		states.make_read_only();
+		_timeline_samples[key] = states;
+	return _timeline_samples[key];
+
+func batch_mesh(parts : Array) -> ArrayMesh :
+	var key : Array = [];
+	for part : Dictionary in parts :
+		key.append(part.primitives[0].mesh);
+		key.append(part.matrix);
+	if (combined_meshes.has(key)) :
+		return touch(combined_meshes, key);
+	var vertices := PackedVector2Array();
+	var uvs := PackedVector2Array();
+	for part : Dictionary in parts :
+		var primitive : Dictionary = part.primitives[0];
+		var fill : Dictionary = primitive.fill;
+		var bitmap : Texture2D = film.images.get(fill.get("bitmap", -1));
+		var uv_matrix : Transform2D = fill.matrix.affine_inverse() if int(fill.type) >= 64 && !part.mask_only else Transform2D.IDENTITY;
+		var info : Dictionary = bitmap_info(bitmap);
+		for vertex : Vector2 in primitive.vertices :
+			vertices.append(part.matrix * vertex);
+			var uv : Vector2 = (uv_matrix * vertex) / bitmap.get_size() if bitmap != null else Vector2.ZERO;
+			if (primitive.get("atlas_uv", false)) :
+				var region : Vector4 = info.region;
+				uv = Vector2(region.x, region.y) + uv * Vector2(region.z, region.w);
+			uvs.append(uv);
+	var arrays : Array = [];
+	arrays.resize(Mesh.ARRAY_MAX);
+	arrays[Mesh.ARRAY_VERTEX] = vertices;
+	arrays[Mesh.ARRAY_TEX_UV] = uvs;
+	var mesh := ArrayMesh.new();
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES);
+	combined_meshes[key] = mesh;
+	trim(combined_meshes, MORPH_CACHE_LIMIT);
+	return mesh;
+
+func bitmap_info(bitmap : Texture2D) -> Dictionary :
+	if (bitmap is AtlasTexture) :
+		var region : Rect2 = bitmap.region;
+		var size : Vector2 = bitmap.atlas.get_size();
+		return {"texture": bitmap.atlas, "region": Vector4(region.position.x / size.x, region.position.y / size.y, region.size.x / size.x, region.size.y / size.y)};
+	return {"texture": bitmap, "region": Vector4(0, 0, 1, 1)};
+
+func bitmap_material(primitive : Dictionary, mult : Color, add : Color) -> ShaderMaterial :
+	var fill : Dictionary = primitive.fill;
+	var info : Dictionary = bitmap_info(film.images.get(fill.bitmap));
+	var region : Vector4 = Vector4(0, 0, 1, 1) if primitive.get("atlas_uv", false) else info.region;
+	var key : Array = [fill.type, info.texture, region, mult, add];
+	if (batch_materials.has(key)) :
+		return touch(batch_materials, key);
+	var material := ShaderMaterial.new();
+	material.shader = BatchShader;
+	material.set_shader_parameter("fill_type", fill.type);
+	material.set_shader_parameter("bitmap_region", region);
+	material.set_shader_parameter("color_multiply", Vector4(mult.r, mult.g, mult.b, mult.a));
+	material.set_shader_parameter("color_add", Vector4(add.r, add.g, add.b, add.a));
+	var names : Array = ["bitmap_smooth_repeat", "bitmap_smooth", "bitmap_sharp_repeat", "bitmap_sharp"];
+	material.set_shader_parameter(names[int(fill.type) - 64], info.texture);
+	batch_materials[key] = material;
+	trim(batch_materials, MATERIAL_CACHE_LIMIT);
+	return material;
 
 func primitives(character : int, ratio : int, screen_matrix : Transform2D) -> Array :
 	if (film.shapes.has(character)) :
@@ -80,6 +176,17 @@ static func stroke_metric(matrix : Transform2D, pixel_hint : bool) -> Transform2
 	return Transform2D(x, y, origin);
 
 func append_primitive(out : Array, vertices : PackedVector2Array, fill : Dictionary, ratio : float) -> void :
+	fill = interpolate_fill(fill, ratio);
+	var atlas_uv : bool = false;
+	var bitmap : Texture2D = film.images.get(fill.get("bitmap", -1));
+	if (bitmap is AtlasTexture && absf(fill.matrix.determinant()) > 0.00000001) :
+		atlas_uv = true;
+		var inverse : Transform2D = fill.matrix.affine_inverse();
+		for vertex : Vector2 in vertices :
+			var uv : Vector2 = inverse * vertex;
+			if (uv.x < 0.0 || uv.y < 0.0 || uv.x > bitmap.get_width() || uv.y > bitmap.get_height()) :
+				atlas_uv = false;
+				break;
 	var arrays : Array = [];
 	arrays.resize(Mesh.ARRAY_MAX);
 	arrays[Mesh.ARRAY_VERTEX] = vertices;
@@ -87,7 +194,7 @@ func append_primitive(out : Array, vertices : PackedVector2Array, fill : Diction
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES);
 	var box : AABB = mesh.get_aabb();
 	out.append({"mesh": mesh, "bounds": Rect2(Vector2(box.position.x, box.position.y), Vector2(box.size.x, box.size.y)),
-		"fill": interpolate_fill(fill, ratio)});
+		"vertices": vertices, "fill": fill, "atlas_uv": atlas_uv});
 
 func material(primitive : Dictionary, mult : Color, add : Color, mask : bool) -> ShaderMaterial :
 	# A mesh ID unnecessarily splits materials with identical immutable fills.
@@ -122,7 +229,9 @@ func material(primitive : Dictionary, mult : Color, add : Color, mask : bool) ->
 					mat.set_shader_parameter("solid_color", Color.TRANSPARENT);
 				else :
 					var names : Array = ["bitmap_smooth_repeat", "bitmap_smooth", "bitmap_sharp_repeat", "bitmap_sharp"];
-					mat.set_shader_parameter(names[type - 64], texture);
+					var info : Dictionary = bitmap_info(texture);
+					mat.set_shader_parameter(names[type - 64], info.texture);
+					mat.set_shader_parameter("bitmap_region", info.region);
 					mat.set_shader_parameter("bitmap_size", texture.get_size());
 			else :
 				var offsets : PackedFloat32Array = fill.offsets.duplicate();
