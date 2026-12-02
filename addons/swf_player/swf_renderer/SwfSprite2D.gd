@@ -305,6 +305,8 @@ func _sync_processing() -> void :
 	set_process(swf_film != null || _audio != null);
 
 func _film_changed() -> void :
+	if (_assets != null && _assets.film == swf_film) :
+		_assets.clear_caches();
 	var library : AnimationLibrary = get_animation_library();
 	if (library != _observed_library) :
 		if (_observed_library != null) :

@@ -18,6 +18,8 @@ static func pack(film: SwfFilm) -> void:
 	for id: int in film.images:
 		var texture: Texture2D = film.images[id]
 		if !repeated.has(id) && !(texture is AtlasTexture) && maxi(texture.get_width(), texture.get_height()) <= 512:
+			if ids.size() >= 256 || pixels + texture.get_width() * texture.get_height() > 2048 * 2048:
+				return
 			var image: Image = texture.get_image()
 			if image == null || image.is_empty():
 				continue
